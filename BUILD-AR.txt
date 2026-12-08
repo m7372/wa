@@ -1,10 +1,11 @@
-Alameeere Agent Ultimate — Phase 2
+Alameeere Agent Ultimate 4.2.0
 
-1) ارفع محتويات مجلد المشروع إلى جذر مستودع GitHub مع مجلد .github.
-2) افتح Actions.
-3) شغّل Android Debug APK.
-4) بعد نجاح Build نزّل Artifact باسم Alameeere-Agent-Ultimate-Debug-APK.
-5) استخرج app-debug.apk وثبّته على الهاتف.
+1) JDK 17
+2) Gradle 8.7
+3) Android Gradle Plugin 8.6.1
+4) Android SDK Platform 35
+5) نفّذ: gradle assembleDebug
+6) الناتج: app/build/outputs/apk/debug/app-debug.apk
 
-الإصدار: 2.0.0
-JDK: 17 | Gradle: 8.7 | Android Gradle Plugin: 8.6.1
+ملاحظة: لا يحتوي ZIP على Gradle Wrapper، ويقوم GitHub Actions باستخدام Gradle 8.7 المثبت عبر setup-gradle.
+لا تدّعِ نجاح البناء قبل نجاح assembleDebug فعليًا.
