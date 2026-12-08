@@ -1,161 +1,82 @@
 package com.alameeere.agentultimate;
 
-import android.app.Activity;
-import android.app.ActivityManager;
-import android.content.ActivityNotFoundException;
-import android.content.Context;
-import android.content.Intent;
-import android.content.IntentFilter;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
-import android.os.BatteryManager;
-import android.os.Build;
-import android.os.Bundle;
-import android.os.Environment;
-import android.os.StatFs;
-import android.provider.Settings;
+import android.app.*;
+import android.os.*;
+import android.content.*;
+import android.content.pm.*;
+import android.database.Cursor;
 import android.graphics.Color;
 import android.graphics.Typeface;
-import android.view.View;
-import android.widget.LinearLayout;
-import android.widget.ScrollView;
-import android.widget.TextView;
-import android.widget.Toast;
-import java.text.DecimalFormat;
+import android.net.*;
+import android.net.wifi.WifiManager;
+import android.provider.DocumentsContract;
+import android.provider.Settings;
+import android.text.InputType;
+import android.view.*;
+import android.widget.*;
+import android.util.TypedValue;
+import android.app.usage.StorageStats;
+import android.app.usage.StorageStatsManager;
+import android.app.AppOpsManager;
+import android.content.res.ColorStateList;
+import android.net.TrafficStats;
+import android.os.storage.StorageManager;
+import android.os.UserHandle;
+import android.Manifest;
+import android.content.pm.PackageManager;
+import android.content.Intent;
+import android.content.UriPermission;
+import android.net.Uri;
+import android.provider.OpenableColumns;
+import android.database.Cursor;
+import android.util.Log;
+import java.io.*;
+import java.security.*;
+import java.text.*;
+import java.util.*;
 
 public class MainActivity extends Activity {
-    private final int bg = Color.rgb(12,13,16), panel = Color.rgb(25,27,32);
-    private final int gold = Color.rgb(218,181,104), white = Color.WHITE;
-    private LinearLayout page;
-    private boolean deviceInfoVisible = false;
+    private final int bg=Color.rgb(12,13,16), panel=Color.rgb(27,29,34), gold=Color.rgb(225,190,112), white=Color.WHITE, muted=Color.LTGRAY;
+    private LinearLayout page; private ScrollView scroll; private final ArrayList<String> audit=new ArrayList<>();
+    private static final int PICK_TREE=701;
+    private Uri selectedTree;
+    private final java.text.DecimalFormat df=new java.text.DecimalFormat("#,##0.##");
 
-    @Override public void onCreate(Bundle state) {
-        super.onCreate(state);
-        getWindow().setStatusBarColor(bg);
-        getWindow().setNavigationBarColor(bg);
-        showHome();
-    }
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);String saved=getPreferences(MODE_PRIVATE).getString("audit","");if(!saved.isEmpty())audit.addAll(Arrays.asList(saved.split("\\n")));showHome();}
+    private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
+    private TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setPadding(0,dp(4),0,dp(4));return t;}
+    private void base(String title){scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(bg);page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(24),dp(18),dp(28));page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);scroll.addView(page);setContentView(scroll);TextView h=txt(title,24,gold,true);page.addView(h);button(page,"⌂  الرئيسية",this::showHome);}
+    private void heading(String s){TextView t=txt(s,18,gold,true);t.setPadding(0,dp(18),0,dp(8));page.addView(t);}
+    private void info(String title,String body){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackgroundColor(panel);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);page.addView(c,lp);c.addView(txt(title,16,white,true));c.addView(txt(body,13,muted,false));}
+    private void button(LinearLayout p,String label,Runnable action){TextView b=txt(label,16,white,true);b.setGravity(Gravity.CENTER);b.setBackgroundColor(panel);b.setPadding(dp(12),dp(15),dp(12),dp(15));b.setClickable(true);b.setFocusable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);p.addView(b,lp);b.setOnClickListener(v->action.run());}
+    private void showHome(){base("Alameeere Agent");page.addView(txt("ULTIMATE  •  مساعدك الذكي لإدارة الهاتف والمشاريع",13,gold,false));info("المرحلة الثانية","إدارة التطبيقات والملفات والأذونات والبطارية والإنترنت والمساعد المحلي وسجل الحماية.");button(page,"🧩 إدارة التطبيقات",this::showApps);button(page,"📁 إدارة الملفات",this::showFiles);button(page,"🔐 مراجعة الأذونات",this::showPermissions);button(page,"🔋 البطارية",this::showBattery);button(page,"📶 الإنترنت واستهلاك البيانات",this::showNetwork);button(page,"🤖 المساعد الذكي",this::showAssistant);button(page,"🛡️ سجل الحماية والعمليات",this::showAudit);info("ضوابط الأمان","لا يحذف التطبيق ملفات أو تطبيقات، ولا يغيّر إعدادًا حساسًا تلقائيًا. الإجراءات التي تتطلب صلاحية نظام تفتح صفحة Android الرسمية لتنفذها بنفسك.");}
 
-    private void showHome() {
-        deviceInfoVisible = false;
-        ScrollView scroll = new ScrollView(this);
-        scroll.setFillViewport(true);
-        scroll.setBackgroundColor(bg);
-        page = new LinearLayout(this);
-        page.setOrientation(LinearLayout.VERTICAL);
-        page.setPadding(dp(20),dp(28),dp(20),dp(28));
-        page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-        scroll.addView(page);
-        setContentView(scroll);
+    private List<PackageInfo> installed(){ArrayList<PackageInfo> out=new ArrayList<>();PackageManager pm=getPackageManager();try{out.addAll(pm.getInstalledPackages(PackageManager.GET_PERMISSIONS));}catch(Exception e){log("تعذر قراءة التطبيقات: "+e.getMessage());}Collections.sort(out,(a,b)->String.valueOf(pm.getApplicationLabel(a.applicationInfo)).compareToIgnoreCase(String.valueOf(pm.getApplicationLabel(b.applicationInfo))));return out;}
+    private void showApps(){base("إدارة التطبيقات");List<PackageInfo> apps=installed();info("التطبيقات المثبتة", "عدد التطبيقات التي أتاح Android عرضها: "+apps.size()+"\nاختر تطبيقًا لعرض حجمه التقريبي وأذوناته وفتح صفحة إدارته.");EditText search=new EditText(this);search.setSingleLine(true);search.setHint("ابحث باسم التطبيق");search.setTextColor(white);search.setHintTextColor(muted);page.addView(search);LinearLayout list=new LinearLayout(this);list.setOrientation(1);page.addView(list);Runnable render=()->{list.removeAllViews();String q=search.getText().toString().toLowerCase(Locale.ROOT);int shown=0;for(PackageInfo pi:apps){String label=String.valueOf(getPackageManager().getApplicationLabel(pi.applicationInfo));if(!label.toLowerCase(Locale.ROOT).contains(q)&&!pi.packageName.toLowerCase(Locale.ROOT).contains(q))continue;shown++;String size="حجم ملف APK: "+formatBytes(new File(pi.applicationInfo.sourceDir).length());button(list,label+"\n"+pi.packageName+"\n"+size,()->appDetails(pi));}if(shown==0)list.addView(txt("لا توجد نتائج.",14,muted,false));};search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});render.run();button(page,"فتح إعدادات الوصول إلى بيانات الاستخدام",()->openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS,"إعدادات الوصول إلى بيانات الاستخدام"));}
+    private void appDetails(PackageInfo pi){String label=String.valueOf(getPackageManager().getApplicationLabel(pi.applicationInfo));base("تفاصيل التطبيق");long apk=new File(pi.applicationInfo.sourceDir).length();info(label, "الحزمة: "+pi.packageName+"\nحجم APK التقريبي: "+formatBytes(apk)+"\nحجم بيانات التطبيق لا يمكن قراءته دائمًا دون صلاحية خاصة من النظام.");StringBuilder perms=new StringBuilder();if(pi.requestedPermissions!=null){for(int i=0;i<pi.requestedPermissions.length;i++){String p=pi.requestedPermissions[i];boolean granted=pi.requestedPermissionsFlags!=null&&(pi.requestedPermissionsFlags[i]&PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0;perms.append(granted?"✓ ":"○ ").append(permissionName(p)).append("\n");}}info("الأذونات التي يطلبها التطبيق",perms.length()==0?"لم يعلن التطبيق عن أذونات.":perms.toString());button(page,"فتح معلومات التطبيق وإدارة الأذونات والبطارية",()->{log("فتح معلومات التطبيق: "+pi.packageName);Intent i=new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+pi.packageName));startActivity(i);});button(page,"فتح التطبيق",()->{Intent i=getPackageManager().getLaunchIntentForPackage(pi.packageName);if(i!=null)startActivity(i);else toast("لا يوجد نشاط تشغيل لهذا التطبيق.");});}
+    private String permissionName(String p){int i=p.lastIndexOf('.');return i>=0?p.substring(i+1):p;}
 
-        page.addView(text("Alameeere Agent",27,white,true));
-        TextView sub = text("ULTIMATE  •  مساعدك الذكي لإدارة الهاتف والمشاريع",13,gold,false);
-        sub.setPadding(0,dp(5),0,dp(20)); page.addView(sub);
-        TextView status = text("الحالة: المرحلة الأولى مفعّلة — معلومات الجهاز وفتح إعدادات النظام",14,Color.LTGRAY,false);
-        status.setBackgroundColor(panel); status.setPadding(dp(14),dp(14),dp(14),dp(14)); page.addView(status);
+    private void showPermissions(){base("مراجعة الأذونات");List<PackageInfo> apps=installed();int requested=0,granted=0;for(PackageInfo pi:apps)if(pi.requestedPermissions!=null)for(int i=0;i<pi.requestedPermissions.length;i++){requested++;if(pi.requestedPermissionsFlags!=null&&(pi.requestedPermissionsFlags[i]&PackageInfo.REQUESTED_PERMISSION_GRANTED)!=0)granted++;}info("ملخص الأذونات", "الأذونات المعلنة عبر التطبيقات: "+requested+"\nالممنوحة حاليًا: "+granted+"\nهذه قراءة للأذونات التي يعلن عنها كل تطبيق؛ بعض صلاحيات النظام الخاصة تُدار من صفحات مستقلة.");button(page,"قائمة التطبيقات وأذوناتها",this::showApps);button(page,"لوحة الخصوصية في Android",()->openSettings("android.settings.PRIVACY_SETTINGS","الخصوصية"));button(page,"مدير الأذونات",()->openSettings("android.intent.action.MANAGE_APP_PERMISSIONS","مدير الأذونات"));button(page,"الوصول الخاص للتطبيقات",()->openSettings("android.settings.MANAGE_SPECIAL_APP_ACCESS","الوصول الخاص"));button(page,"إمكانية الوصول",()->openSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS,"إمكانية الوصول"));}
 
-        section(page,"إدارة الهاتف");
-        card(page,"📱 معلومات الجهاز","طراز الهاتف وإصدار Android والبطارية والتخزين والذاكرة",this::showDeviceInfo);
-        card(page,"⚙️ إعدادات الهاتف","فتح إعدادات الشاشة والصوت والبطارية والأمان",() -> showSettingsMenu("إعدادات الهاتف", new String[]{"الشاشة","الصوت","البطارية","الأمان والخصوصية","التاريخ والوقت","إمكانية الوصول"}, new String[]{Settings.ACTION_DISPLAY_SETTINGS,Settings.ACTION_SOUND_SETTINGS,Settings.ACTION_BATTERY_SAVER_SETTINGS,Settings.ACTION_SECURITY_SETTINGS,Settings.ACTION_DATE_SETTINGS,Settings.ACTION_ACCESSIBILITY_SETTINGS}));
-        card(page,"📶 الشبكة والاتصالات","فتح إعدادات Wi-Fi والشبكات وVPN والبلوتوث",() -> showSettingsMenu("الشبكة والاتصالات", new String[]{"Wi-Fi","الشبكة والإنترنت","VPN","البلوتوث","معلومات الشبكة"}, new String[]{Settings.ACTION_WIFI_SETTINGS,Settings.ACTION_WIRELESS_SETTINGS,Settings.ACTION_VPN_SETTINGS,Settings.ACTION_BLUETOOTH_SETTINGS,Settings.ACTION_NETWORK_OPERATOR_SETTINGS}));
-        card(page,"🧩 التطبيقات","فتح إدارة التطبيقات وإعدادات الأذونات",() -> showSettingsMenu("إدارة التطبيقات", new String[]{"كل التطبيقات","إعدادات التطبيقات","الأذونات والخصوصية"}, new String[]{Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS,Settings.ACTION_APPLICATION_SETTINGS,Settings.ACTION_PRIVACY_SETTINGS}));
+    private void showBattery(){base("تحليل البطارية");Intent b=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));if(b==null){info("البطارية","تعذر قراءة بيانات البطارية.");return;}int level=b.getIntExtra(BatteryManager.EXTRA_LEVEL,-1),scale=b.getIntExtra(BatteryManager.EXTRA_SCALE,100),status=b.getIntExtra(BatteryManager.EXTRA_STATUS,-1),health=b.getIntExtra(BatteryManager.EXTRA_HEALTH,-1),plug=b.getIntExtra(BatteryManager.EXTRA_PLUGGED,0),temp=b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,-1),volt=b.getIntExtra(BatteryManager.EXTRA_VOLTAGE,-1);String charging=(status==BatteryManager.BATTERY_STATUS_CHARGING||status==BatteryManager.BATTERY_STATUS_FULL)?"قيد الشحن":"غير متصل بالشاحن";String healthText=health==BatteryManager.BATTERY_HEALTH_GOOD?"جيدة":health==BatteryManager.BATTERY_HEALTH_OVERHEAT?"مرتفعة الحرارة":health==BatteryManager.BATTERY_HEALTH_DEAD?"تالفة":health==BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE?"جهد مرتفع":"غير محددة";info("حالة البطارية","المستوى: "+(level*100/Math.max(1,scale))+"%\nالحالة: "+charging+"\nالصحة المعلنة: "+healthText+"\nدرجة الحرارة: "+(temp>=0?(temp/10.0)+" °C":"غير متاحة")+"\nالجهد: "+(volt>=0?volt+" mV":"غير متاح"));BatteryManager bm=(BatteryManager)getSystemService(BATTERY_SERVICE);if(Build.VERSION.SDK_INT>=21&&bm!=null){int cap=bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY);info("مستوى الشحن من BatteryManager",cap>=0?cap+"%":"غير متاح");}info("استهلاك التطبيقات","تفصيل استهلاك الطاقة لكل تطبيق يعتمد على إحصاءات النظام/الشركة المصنّعة ولا توفره واجهة Android العامة بشكل موحد. يمكنك فتح صفحة البطارية الرسمية لرؤية التفاصيل المتاحة على جهازك.");button(page,"فتح إعدادات البطارية",()->openSettings(Intent.ACTION_POWER_USAGE_SUMMARY,"استهلاك البطارية"));}
 
-        section(page,"المواقع والملفات");
-        card(page,"📁 الملفات","فتح منتقي الملفات لاختيار ملف بنفسك دون رفعه للإنترنت",this::openFilePicker);
-        card(page,"🌐 مواقعي","GitHub وRender وCloudflare — الربط سيضاف بعد تجهيز تسجيل الدخول الآمن",() -> toast("ربط الحسابات لم يُفعّل بعد. لن نطلب منك كلمات المرور هنا."));
-        card(page,"🔗 فتح الروابط","فتح رابط تختاره عبر متصفح الهاتف",() -> toast("سيُضاف إدخال الرابط وفحصه في المرحلة القادمة."));
-        card(page,"📚 قارئ الملفات","اختيار ملف لفتحه بالتطبيق المناسب",this::openFilePicker);
+    private void showNetwork(){base("الإنترنت واستهلاك البيانات");ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);Network nw=cm==null?null:cm.getActiveNetwork();NetworkCapabilities nc=nw==null?null:cm.getNetworkCapabilities(nw);String type="غير متصل";if(nc!=null){if(nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))type="Wi‑Fi";else if(nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))type="بيانات الهاتف";else if(nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))type="Ethernet";else if(nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN))type="VPN";}info("الشبكة الحالية",type+"\nالاتصال بالإنترنت: "+(nc!=null&&nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)?"متاح بحسب النظام":"غير مؤكد/غير متاح"));long rx=TrafficStats.getTotalRxBytes(),tx=TrafficStats.getTotalTxBytes(),mrx=TrafficStats.getMobileRxBytes(),mtx=TrafficStats.getMobileTxBytes();info("حركة البيانات منذ إعادة تشغيل الهاتف","إجمالي التنزيل: "+formatBytes(rx)+"\nإجمالي الرفع: "+formatBytes(tx)+"\nبيانات الهاتف تنزيل: "+formatBytes(mrx)+"\nبيانات الهاتف رفع: "+formatBytes(mtx)+"\nهذه عدادات تقريبية منذ الإقلاع وليست بديلاً عن دورة الفوترة لدى شركة الاتصالات.");button(page,"إعدادات الشبكة والإنترنت",()->openSettings(Settings.ACTION_NETWORK_OPERATOR_SETTINGS,"الشبكة"));button(page,"استخدام البيانات",()->openSettings(Settings.ACTION_DATA_USAGE_SETTINGS,"استخدام البيانات"));button(page,"إعدادات Wi‑Fi",()->openSettings(Settings.ACTION_WIFI_SETTINGS,"Wi‑Fi"));button(page,"إعدادات VPN",()->openSettings("android.settings.VPN_SETTINGS","VPN"));}
 
-        section(page,"المساعد الذكي");
-        card(page,"🤖 المساعد","واجهة الأوامر العربية — محرك الذكاء الاصطناعي سيُضاف لاحقًا",() -> toast("محرك المساعد لم يُفعّل بعد. نبدأ أولًا بوظائف الهاتف الآمنة."));
-        TextView note = text("المرحلة الأولى: قراءة معلومات أساسية وفتح صفحات إعدادات Android فقط. لا يحذف التطبيق ملفات أو تطبيقات، ولا يغيّر إعدادًا حساسًا تلقائيًا.",12,Color.LTGRAY,false);
-        note.setPadding(dp(4),dp(22),dp(4),dp(8)); page.addView(note);
-    }
+    private void showFiles(){base("إدارة الملفات");info("اختيار مجلد","اختر مجلدًا من منتقي Android. سيقرأ التطبيق أسماء الملفات وأحجامها وتواريخها داخل المجلد الذي تختاره فقط. لن يحذف أو ينقل أي ملف.");button(page,"اختيار مجلد للفحص",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_TREE);});if(selectedTree!=null){info("المجلد المحدد",selectedTree.toString());button(page,"إعادة فحص الملفات",()->scanTree());}}
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==PICK_TREE&&resultCode==RESULT_OK&&data!=null){selectedTree=data.getData();int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);try{getContentResolver().takePersistableUriPermission(selectedTree,flags);}catch(Exception ignored){}log("اختيار مجلد للفحص");scanTree();}}
+    private static class FileRow{String name,path,mime;long size,modified;}
+    private void scanTree(){if(selectedTree==null)return;base("نتائج فحص الملفات");ArrayList<FileRow> rows=new ArrayList<>();try{Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(selectedTree,DocumentsContract.getTreeDocumentId(selectedTree));scanChildren(children,rows,0);}catch(Exception e){info("تعذر الفحص",e.getMessage()==null?"تعذر الوصول إلى المجلد.":e.getMessage());return;}Collections.sort(rows,(a,b)->Long.compare(b.size,a.size));long total=0;for(FileRow r:rows)total+=r.size;info("ملخص الملفات","عدد الملفات: "+rows.size()+"\nالحجم الإجمالي المعروف: "+formatBytes(total)+"\nالملفات الكبيرة (أكبر من 100 MB): "+rows.stream().filter(x->x.size>=100L*1024*1024).count());heading("أكبر الملفات");int limit=Math.min(80,rows.size());for(int i=0;i<limit;i++){FileRow r=rows.get(i);button(page,r.name+"\n"+formatBytes(r.size)+" • "+r.mime,()->fileInfo(r));}if(rows.size()>80)info("تنبيه","تم عرض أكبر 80 ملفًا فقط لتجنب بطء الواجهة.");button(page,"فحص الملفات المكررة (بصمة SHA-256)",()->findDuplicates(rows));}
+    private void scanChildren(Uri children,ArrayList<FileRow> out,int depth){if(depth>12||out.size()>5000)return;String[] proj={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED};try(Cursor c=getContentResolver().query(children,proj,null,null,null)){if(c==null)return;while(c.moveToNext()&&out.size()<5000){String id=c.getString(0),name=c.getString(1),mime=c.getString(2);if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){Uri sub=DocumentsContract.buildChildDocumentsUriUsingTree(selectedTree,id);scanChildren(sub,out,depth+1);}else{FileRow r=new FileRow();r.name=name==null?"بدون اسم":name;r.path=id;r.mime=mime==null?"نوع غير معروف":mime;r.size=c.isNull(3)?0:c.getLong(3);r.modified=c.isNull(4)?0:c.getLong(4);out.add(r);}}}catch(Exception e){Log.w("AgentFiles","scan",e);}}
+    private void fileInfo(FileRow r){String when=r.modified>0?new Date(r.modified).toString():"غير متاح";new AlertDialog.Builder(this).setTitle(r.name).setMessage("الحجم: "+formatBytes(r.size)+"\nالنوع: "+r.mime+"\nآخر تعديل: "+when+"\n\nلن يتم تعديل الملف.").setPositiveButton("حسنًا",null).show();}
+    private void findDuplicates(ArrayList<FileRow> rows){base("فحص الملفات المكررة");info("طريقة الفحص","تتم مقارنة الملفات ذات الحجم نفسه باستخدام بصمة SHA‑256. الملفات التي لا يسمح مزود التخزين بقراءتها قد لا تدخل في المقارنة.");new Thread(()->{HashMap<String,ArrayList<String>> map=new HashMap<>();HashMap<Long,ArrayList<FileRow>> bySize=new HashMap<>();for(FileRow r:rows)if(r.size>0)bySize.computeIfAbsent(r.size,k->new ArrayList<>()).add(r);int done=0;for(ArrayList<FileRow> group:bySize.values()){if(group.size()<2)continue;for(FileRow r:group){try{Uri u=DocumentsContract.buildDocumentUriUsingTree(selectedTree,r.path);String hash=sha256(getContentResolver().openInputStream(u));if(hash!=null)map.computeIfAbsent(hash,k->new ArrayList<>()).add(r.name+" — "+formatBytes(r.size));}catch(Exception ignored){}if(++done>1500)break;}}ArrayList<String> dup=new ArrayList<>();for(ArrayList<String> g:map.values())if(g.size()>1)dup.add(String.join("\n",g));runOnUiThread(()->{if(isFinishing())return;if(dup.isEmpty())info("النتيجة","لم يتم العثور على ملفات مكررة يمكن إثبات تطابقها.");else{info("ملفات مكررة محتملة","عدد مجموعات التكرار: "+dup.size());for(String s:dup)info("مجموعة متطابقة",s);}info("الحماية","لم يُحذف أو يُنقل أي ملف.");});}).start();}
+    private String sha256(InputStream in)throws Exception{if(in==null)return null;MessageDigest md=MessageDigest.getInstance("SHA-256");try(InputStream x=in){byte[] b=new byte[32768];int n;while((n=x.read(b))>0)md.update(b,0,n);}StringBuilder s=new StringBuilder();for(byte v:md.digest())s.append(String.format(Locale.US,"%02x",v));return s.toString();}
 
-    private void showDeviceInfo() {
-        deviceInfoVisible = true;
-        ScrollView scroll = new ScrollView(this); scroll.setBackgroundColor(bg);
-        LinearLayout box = new LinearLayout(this); box.setOrientation(LinearLayout.VERTICAL); box.setPadding(dp(20),dp(24),dp(20),dp(24)); box.setLayoutDirection(View.LAYOUT_DIRECTION_RTL); scroll.addView(box); setContentView(scroll);
-        box.addView(text("معلومات الجهاز",24,gold,true));
-        addInfo(box,"الشركة المصنّعة",Build.MANUFACTURER);
-        addInfo(box,"طراز الجهاز",Build.MODEL);
-        addInfo(box,"إصدار Android",Build.VERSION.RELEASE);
-        addInfo(box,"مستوى API",String.valueOf(Build.VERSION.SDK_INT));
-        addInfo(box,"اسم الجهاز",Build.DEVICE);
-        Intent battery = registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
-        if (battery != null) {
-            int level=battery.getIntExtra(BatteryManager.EXTRA_LEVEL,-1), scale=battery.getIntExtra(BatteryManager.EXTRA_SCALE,100);
-            int pct=(level>=0 && scale>0)?Math.round(level*100f/scale):-1;
-            addInfo(box,"البطارية",pct>=0?pct+"%":"غير متاح");
-            int status=battery.getIntExtra(BatteryManager.EXTRA_STATUS,-1);
-            String charging=(status==BatteryManager.BATTERY_STATUS_CHARGING || status==BatteryManager.BATTERY_STATUS_FULL)?"متصل بالشاحن":"غير متصل بالشاحن";
-            addInfo(box,"حالة الشحن",charging);
-            int temp=battery.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,-1);
-            addInfo(box,"حرارة البطارية",temp>=0?new DecimalFormat("0.0").format(temp/10.0)+"°C":"غير متاح");
-        }
-        try {
-            StatFs stat=new StatFs(Environment.getDataDirectory().getPath());
-            long total=stat.getTotalBytes(), free=stat.getAvailableBytes();
-            addInfo(box,"التخزين الداخلي الكلي",formatBytes(total));
-            addInfo(box,"المساحة المتاحة",formatBytes(free));
-            addInfo(box,"المساحة المستخدمة",formatBytes(total-free));
-        } catch(Exception e) { addInfo(box,"التخزين","تعذر قراءة معلومات التخزين"); }
-        ActivityManager.MemoryInfo mi=new ActivityManager.MemoryInfo();
-        ((ActivityManager)getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(mi);
-        addInfo(box,"الذاكرة العشوائية المتاحة",formatBytes(mi.availMem));
-        addInfo(box,"حالة الشبكة",getNetworkType());
-        button(box,"تحديث المعلومات",this::showDeviceInfo);
-        button(box,"العودة للرئيسية",this::showHome);
-    }
+    private void showAssistant(){base("المساعد الذكي المحلي");info("طريقة العمل","اكتب أمرًا بالعربية. سيحلل التطبيق الطلب ويعرض خطة أولية، ثم يطلب موافقتك قبل فتح الإعدادات أو الانتقال إلى أي إجراء. لا يوجد اتصال بنموذج سحابي في هذه النسخة.");EditText input=new EditText(this);input.setTextColor(white);input.setHintTextColor(muted);input.setHint("مثال: اعرض التطبيقات أو افحص الملفات الكبيرة");input.setMinLines(2);input.setGravity(Gravity.TOP|Gravity.RIGHT);page.addView(input);button(page,"تحليل الأمر وعرض الخطة",()->planCommand(input.getText().toString()));info("حدود المساعد","الفهم المحلي يعتمد على كلمات مفتاحية وأوامر محددة، وليس محادثة عامة أو نموذج ذكاء اصطناعي كامل. لن ينفذ حذفًا أو تعطيلًا أو تغييرًا حساسًا.");}
+    private void planCommand(String raw){String q=raw==null?"":raw.trim().toLowerCase(new Locale("ar"));if(q.isEmpty()){toast("اكتب الأمر أولًا.");return;}final String title,detail;final Runnable action;if(q.contains("تطبيق")||q.contains("البرامج")){title="عرض التطبيقات المثبتة";detail="1) قراءة قائمة التطبيقات.\n2) عرض أسماء التطبيقات وحجم APK التقريبي.\n3) فتح تفاصيل التطبيق عند اختيارك.";action=this::showApps;}else if(q.contains("ملف")||q.contains("مجلد")||q.contains("مكرر")||q.contains("كبير")){title="فحص الملفات";detail="1) طلب اختيار مجلد من منتقي Android.\n2) قراءة أسماء الملفات وأحجامها.\n3) ترتيب الملفات الكبيرة وإتاحة فحص التكرار.\nلن يتم حذف أي ملف.";action=this::showFiles;}else if(q.contains("اذن")||q.contains("أذن")||q.contains("صلاح")){title="مراجعة الأذونات";detail="فتح ملخص الأذونات ثم صفحات Android الرسمية لإدارتها يدويًا.";action=this::showPermissions;}else if(q.contains("بطاري")||q.contains("حرار")){title="فحص البطارية";detail="قراءة مستوى الشحن والحرارة والحالة والجهد، ثم إتاحة صفحة استهلاك البطارية.";action=this::showBattery;}else if(q.contains("انترنت")||q.contains("إنترنت")||q.contains("بيانات")||q.contains("شبك")){title="فحص الإنترنت";detail="عرض نوع الاتصال وعدادات نقل البيانات منذ آخر إقلاع، ثم إتاحة إعدادات الشبكة.";action=this::showNetwork;}else{title="طلب غير مدعوم بعد";detail="لم أتعرف على الأمر ضمن المهام المحلية المتاحة. جرّب طلبًا عن التطبيقات أو الملفات أو الأذونات أو البطارية أو الإنترنت.";action=()->showAssistant();}new AlertDialog.Builder(this).setTitle("خطة التنفيذ: "+title).setMessage(detail+"\n\nهل توافق على فتح القسم؟").setNegativeButton("إلغاء",(d,w)->log("إلغاء خطة: "+title)).setPositiveButton("موافقة",(d,w)->{log("موافقة المستخدم على: "+title);action.run();}).show();}
 
-    private String getNetworkType() {
-        try {
-            ConnectivityManager cm=(ConnectivityManager)getSystemService(Context.CONNECTIVITY_SERVICE);
-            Network n=cm.getActiveNetwork();
-            if(n==null) return "غير متصل";
-            NetworkCapabilities c=cm.getNetworkCapabilities(n);
-            if(c==null) return "متصل";
-            if(c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) return "Wi-Fi";
-            if(c.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) return "بيانات الهاتف";
-            if(c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return "VPN";
-            if(c.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
-            return "متصل بنوع شبكة آخر";
-        } catch(Exception e) { return "غير متاح"; }
-    }
-
-    private void showSettingsMenu(String title,String[] labels,String[] actions) {
-        new android.app.AlertDialog.Builder(this).setTitle(title).setItems(labels,(dialog,which)->openSettings(actions[which])).setNegativeButton("إلغاء",null).show();
-    }
-    private void openSettings(String action) {
-        try { startActivity(new Intent(action)); }
-        catch(ActivityNotFoundException e) { toast("هذا الخيار غير متاح في إصدار الهاتف. افتح الإعدادات يدويًا."); }
-        catch(Exception e) { toast("تعذر فتح صفحة الإعدادات."); }
-    }
-    private void openFilePicker() {
-        try { Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT); i.setType("*/*"); i.addCategory(Intent.CATEGORY_OPENABLE); startActivity(i); }
-        catch(Exception e) { toast("تعذر فتح منتقي الملفات."); }
-    }
-    private void addInfo(LinearLayout parent,String label,String value) {
-        LinearLayout row=new LinearLayout(this); row.setOrientation(LinearLayout.VERTICAL); row.setPadding(dp(14),dp(11),dp(14),dp(11)); row.setBackgroundColor(panel);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=dp(8); parent.addView(row,lp);
-        row.addView(text(label,13,gold,true)); TextView v=text(value,16,white,false); v.setPadding(0,dp(4),0,0); row.addView(v);
-    }
-    private void button(LinearLayout parent,String label,Runnable action) {
-        TextView t=text(label,16,white,true); t.setGravity(android.view.Gravity.CENTER); t.setPadding(dp(12),dp(15),dp(12),dp(15)); t.setBackgroundColor(panel); t.setOnClickListener(v->action.run());
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.topMargin=dp(8); parent.addView(t,lp);
-    }
-    private String formatBytes(long bytes) { if(bytes<0)return "غير متاح"; String[] u={"B","KB","MB","GB","TB"}; double x=bytes; int i=0; while(x>=1024 && i<u.length-1){x/=1024;i++;} return new DecimalFormat("0.##").format(x)+" "+u[i]; }
-    private TextView text(String value,int size,int color,boolean bold) { TextView t=new TextView(this); t.setText(value); t.setTextSize(size); t.setTextColor(color); if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD); return t; }
-    private void section(LinearLayout p,String title) { TextView t=text(title,18,gold,true); t.setPadding(0,dp(22),0,dp(10)); p.addView(t); }
-    private void card(LinearLayout p,String title,String desc,Runnable action) {
-        LinearLayout c=new LinearLayout(this); c.setOrientation(LinearLayout.VERTICAL); c.setPadding(dp(16),dp(14),dp(16),dp(14)); c.setBackgroundColor(panel); c.setClickable(true); c.setFocusable(true);
-        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2); lp.bottomMargin=dp(10); p.addView(c,lp);
-        c.addView(text(title,16,white,true)); TextView d=text(desc,12,Color.LTGRAY,false); d.setPadding(0,dp(6),0,0); c.addView(d); c.setOnClickListener(v->action.run());
-    }
-    private void toast(String message) { Toast.makeText(this,message,Toast.LENGTH_LONG).show(); }
-    @Override public void onBackPressed() {
-        if (deviceInfoVisible) { showHome(); } else { super.onBackPressed(); }
-    }
-    private int dp(int v) { return Math.round(v*getResources().getDisplayMetrics().density); }
+    private void showAudit(){base("سجل الحماية والعمليات");info("سجل الجلسة الحالية",audit.isEmpty()?"لا توجد عمليات مسجلة بعد.":String.join("\n\n",audit));info("سياسة الحماية","• لا حذف تلقائي للتطبيقات أو الملفات.\n• لا تعطيل للتطبيقات.\n• لا تغيير لإعداد حساس من الخلفية.\n• فتح صفحات النظام يتم بعد موافقتك.\n• سجل العمليات محفوظ محليًا داخل التطبيق حتى تمسحه يدويًا.");button(page,"مسح سجل الجلسة",()->new AlertDialog.Builder(this).setTitle("مسح السجل").setMessage("هل تريد مسح سجل هذه الجلسة؟").setNegativeButton("إلغاء",null).setPositiveButton("مسح",(d,w)->{audit.clear();getPreferences(MODE_PRIVATE).edit().remove("audit").apply();showAudit();}).show());}
+    private void openSettings(String action,String label){try{Intent i=new Intent(action);if(i.resolveActivity(getPackageManager())==null)throw new Exception("صفحة الإعداد غير متاحة على هذا الجهاز.");new AlertDialog.Builder(this).setTitle("موافقة مطلوبة").setMessage("سيتم فتح إعداد Android: "+label+"\nلن يغيّر التطبيق الإعداد بنفسه. هل تريد المتابعة؟").setNegativeButton("إلغاء",(d,w)->log("إلغاء فتح: "+label)).setPositiveButton("فتح",(d,w)->{log("فتح إعداد النظام: "+label);startActivity(i);}).show();}catch(Exception e){toast(e.getMessage());}}
+    private void log(String s){String stamp=new SimpleDateFormat("HH:mm:ss",Locale.getDefault()).format(new Date());audit.add(0,stamp+" — "+s);if(audit.size()>100)audit.remove(audit.size()-1);getPreferences(MODE_PRIVATE).edit().putString("audit",String.join("\n",audit)).apply();}
+    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+    private String formatBytes(long n){if(n<0)return "غير متاح";if(n<1024)return n+" B";double v=n;String[] u={"B","KB","MB","GB","TB"};int i=0;while(v>=1024&&i<u.length-1){v/=1024;i++;}return df.format(v)+" "+u[i];}
 }
