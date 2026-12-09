@@ -6,8 +6,10 @@ android {
         applicationId 'com.alameeere.agentultimate'
         minSdk 26
         targetSdk 35
-        versionCode 8
-        versionName '4.4.0'
+        // رقم البناء يزيد تلقائيًا مع كل بناء على GitHub ليعمل التحديث من داخل التطبيق
+        def run = System.getenv('GITHUB_RUN_NUMBER') ?: '0'
+        versionCode 1000 + run.toInteger()
+        versionName "4.5.${run}"
     }
     // مفتاح توقيع ثابت: كل نسخة جديدة تُثبَّت فوق السابقة دون حذفها
     signingConfigs {

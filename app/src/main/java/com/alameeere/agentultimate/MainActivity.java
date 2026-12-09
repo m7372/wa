@@ -60,7 +60,7 @@ public class MainActivity extends Activity {
     private Uri selectedTree;
     private final java.text.DecimalFormat df=new java.text.DecimalFormat("#,##0.##");
 
-    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);String saved=getPreferences(MODE_PRIVATE).getString("audit","");if(!saved.isEmpty())audit.addAll(Arrays.asList(saved.split("\\n")));showHome();}
+    @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().setStatusBarColor(bg);getWindow().setNavigationBarColor(bg);String saved=getPreferences(MODE_PRIVATE).getString("audit","");if(!saved.isEmpty())audit.addAll(Arrays.asList(saved.split("\\n")));showHome();setupInsets();handleInstallIntent(getIntent());loadBlocklist(false);checkForUpdate(true);}
     private int dp(int n){return (int)(n*getResources().getDisplayMetrics().density+.5f);}
     private TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setPadding(0,dp(4),0,dp(4));return t;}
     private void base(String title){destroyWeb();screen="page";scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(bg);page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(24),dp(18),dp(28));page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);scroll.addView(page);setContentView(scroll);TextView h=txt(title,24,gold,true);page.addView(h);button(page,"⌂  الرئيسية",this::showHome);}
@@ -76,8 +76,10 @@ public class MainActivity extends Activity {
         addTileRow(grid,"📁\nإدارة الملفات",this::showFiles,"🔐\nالأذونات",this::showPermissions);
         addTileRow(grid,"🔋\nالبطارية",this::showBattery,"📶\nالشبكة والبيانات",this::showNetwork);
         addTileRow(grid,"🤖\nالوكيل الذكي",this::showAssistant,"☁️\nإعداد الذكاء",this::showCloudSettings);
-        addTileRow(grid,"🛡️\nسجل الحماية",this::showAudit,"⚙️\nمعلومات التطبيق",()->infoDialog("Alameeere Agent Ultimate 4.3.0","إدارة الهاتف والمشاريع بواجهة عربية، مع مشغل ترفيه بملء الشاشة ووكيل ذكي متصل بمزودات الذكاء الاصطناعي."));
-        info("ضوابط الأمان","لا يحذف التطبيق ملفات أو تطبيقات، ولا يغيّر إعدادًا حساسًا تلقائيًا. الإجراءات التي تتطلب صلاحية نظام تفتح صفحة Android الرسمية لتنفذها بنفسك.");
+        addTileRow(grid,"🧹\nتنظيف وترتيب",this::showCleaner,"🛠️\nإصلاح الأعطال",this::showDoctor);
+        addTileRow(grid,"🛡️\nسجل الحماية",this::showAudit,"🔄\nالتحقق من التحديث",()->checkForUpdate(false));
+        button(page,"⚙️ معلومات التطبيق • الإصدار "+myVersionName(),()->infoDialog("Alameeere Agent Ultimate "+myVersionName(),"رقم البناء: "+myVersionCode()+"\nإدارة الهاتف بواجهة عربية: تنظيف وترتيب الملفات، إصلاح الشبكة والأعطال، مشغل ترفيه بحجب الإعلانات، ووكيل ذكي. التحديثات تصل من داخل التطبيق."));
+        info("ضوابط الأمان","لا يحذف التطبيق أي ملف إلا بعد أن تراجع القائمة وتؤكد. الإجراءات التي تتطلب صلاحية نظام تفتح صفحة Android الرسمية لتنفذها بنفسك.");
     }
     private void addTileRow(LinearLayout parent,String left,Runnable leftAction,String right,Runnable rightAction){
         LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
@@ -104,7 +106,7 @@ public class MainActivity extends Activity {
         {"MySeed","https://m.myseed.tv/"},
         {"Akwam","https://akwams.org/"}
     };
-    private static final String[] AD_HOSTS={"doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","popads.net","popcash.net","propellerads.com","propellerclick.com","adsterra.com","exoclick.com","exosrv.com","juicyads.com","onclickads.net","onclkds.com","hilltopads.net","trafficjunky.net","adcash.com","clickadu.com","mgid.com","taboola.com","outbrain.com","a-ads.com","yllix.com","monetag.com","highperformanceformat.com","profitablecpmrate.com","profitabledisplaynetwork.com","effectivegatecpm.com","realsrv.com","bidgear.com","adskeeper.com","pushame.com","richpartners.co","popunder.net","clickaine.com","galaksion.com","admaven.com","ad-maven.com","pushwhy.com","notifpush.com","adf.ly","shorte.st","popmyads.com","adnxs.com","adsrvr.org","zeropark.com","clickadilla.com","tsyndicate.com","trafficstars.com","trafficfactory.biz","ero-advertising.com","plugrush.com","adspyglass.com","acint.net","bngpt.com","dtscout.com","onclicka.com","onclickalgo.com","onclickperformance.com","pushnest.com","pushengage.com","adsco.re","cpmstar.com","revcontent.com","vidoomy.com","aclib.net","toprevenuegate.com","displayvertising.com","whitepoppy.com","stripchat.com","chaturbate.com","livejasmin.com","bongacams.com","camsoda.com","dolohen.com","sexemulator.com","juicyads.me","crakrevenue.com","adtng.com","landingtrk.com","go.oclasrv.com","oclasrv.com","pemsrv.com","s.magsrv.com","magsrv.com","ufouxbwn.com"};
+    private static final String[] AD_HOSTS={"doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","popads.net","popcash.net","propellerads.com","propellerclick.com","adsterra.com","exoclick.com","exosrv.com","juicyads.com","onclickads.net","onclkds.com","hilltopads.net","trafficjunky.net","adcash.com","clickadu.com","mgid.com","taboola.com","outbrain.com","a-ads.com","yllix.com","monetag.com","highperformanceformat.com","profitablecpmrate.com","profitabledisplaynetwork.com","effectivegatecpm.com","realsrv.com","bidgear.com","adskeeper.com","pushame.com","richpartners.co","popunder.net","clickaine.com","galaksion.com","admaven.com","ad-maven.com","pushwhy.com","notifpush.com","adf.ly","shorte.st","popmyads.com","adnxs.com","adsrvr.org","zeropark.com","clickadilla.com","tsyndicate.com","trafficstars.com","trafficfactory.biz","ero-advertising.com","plugrush.com","adspyglass.com","acint.net","bngpt.com","dtscout.com","onclicka.com","onclickalgo.com","onclickperformance.com","pushnest.com","pushengage.com","adsco.re","cpmstar.com","revcontent.com","vidoomy.com","aclib.net","toprevenuegate.com","displayvertising.com","whitepoppy.com","stripchat.com","chaturbate.com","livejasmin.com","bongacams.com","camsoda.com","dolohen.com","sexemulator.com","juicyads.me","crakrevenue.com","adtng.com","landingtrk.com","go.oclasrv.com","oclasrv.com","pemsrv.com","s.magsrv.com","magsrv.com","ufouxbwn.com","playmogo.com","adex.com","adexmedias.com","adsessionserv.com","clickunder.com","popcash.com","onclickmega.com","ptrfc.com","dsnextgen.com","hotjar.com","histats.com","yandexmetrica.com","mc.yandex.ru","tracking.cimanow.net","adtival.network","bvtpk.com","wpu.sh","sexypages.club","1xbet.com","melbet.com","betwinner.com","linebet.com","22bet.com","mostbet.com","pin-up.com","1win.com","stake.com"};
     private static final String[] ADULT_WORDS={"porn","xxx","xnxx","xvideo","xhamster","redtube","youporn","pornhub","sex","nude","hentai","milf","erotic","escort","fuck","adult","onlyfans","camgirl","livecam","spankbang","brazzers","nsfw","sax","sexy","neked","naked","3gp-","sharmota","nik","a7a"};
     private boolean isAdultHost(String host){if(host==null)return false;host=host.toLowerCase(Locale.ROOT);for(String w:ADULT_WORDS){if(w.length()<=3){for(String part:host.split("[.\\-]"))if(part.equals(w))return true;}else if(host.contains(w))return true;}return false;}
     private String baseDomain(String host){if(host==null)return "";host=host.toLowerCase(Locale.ROOT);if(host.startsWith("www."))host=host.substring(4);String[] p=host.split("\\.");if(p.length<=2)return host;String sld=p[p.length-2];if(sld.length()<=3&&(sld.equals("co")||sld.equals("com")||sld.equals("net")||sld.equals("org")||sld.equals("gov")||sld.equals("edu")))return p[p.length-3]+"."+sld+"."+p[p.length-1];return sld+"."+p[p.length-1];}
@@ -117,7 +119,7 @@ public class MainActivity extends Activity {
     private static final String POPUP_KILLER_JS="(function(){try{if(window.__alPK)return;window.__alPK=1;var noop=function(){return null;};try{Object.defineProperty(window,'open',{value:noop,writable:false,configurable:false});}catch(e){window.open=noop;}"
         +"var fix=function(){try{document.querySelectorAll('a[target]').forEach(function(a){a.removeAttribute('target');});"
         +"var W=innerWidth,H=innerHeight;document.querySelectorAll('body *').forEach(function(el){var cs=getComputedStyle(el);if(cs.position!=='fixed'&&cs.position!=='absolute')return;var z=parseInt(cs.zIndex)||0;if(z<100)return;var r=el.getBoundingClientRect();if(r.width>=W*0.8&&r.height>=H*0.8&&!el.querySelector('video,iframe[src*=\"embed\"],input')){var op=parseFloat(cs.opacity);var bg=cs.backgroundColor;if(op<0.2||bg==='rgba(0, 0, 0, 0)'||bg==='transparent'){el.remove();}}});}catch(e){}};"
-        +"fix();setInterval(fix,1500);"
+        +"var AT=/\u0627\u0646\u0642\u0631 \u0644\u0644\u0645\u062a\u0627\u0628\u0639\u0629|\u0623\u0643\u062f \u0623\u0646 \u0639\u0645\u0631\u0643|\u0627\u0644\u0633\u0645\u0627\u062d. \u0644\u0639\u0631\u0636|Verifica que eres|Click (Allow|to continue)|Press Allow|not a robot|ADEX\\.COM|playmogo|18\\+ only|Are you 18/i;"+"var fix2=function(){try{var W=innerWidth,H=innerHeight;document.querySelectorAll('iframe,script[src],img[src],a[href]').forEach(function(el){var u=el.src||el.href;if(!u)return;var h;try{h=new URL(u,location.href).hostname;}catch(e){return;}if(window.__alb&&__alb.b(h)){if(el.tagName==='A'){el.removeAttribute('href');el.style.pointerEvents='none';}else el.remove();}});"+"document.querySelectorAll('body div,body section,body aside').forEach(function(el){var cs=getComputedStyle(el);if(cs.position!=='fixed'&&cs.position!=='absolute')return;if((parseInt(cs.zIndex)||0)<10)return;var r=el.getBoundingClientRect();if(r.width*r.height<W*H*0.12)return;if(el.querySelector('video'))return;if(AT.test((el.innerText||'').slice(0,600)))el.remove();});}catch(e){}};"+"fix();fix2();setInterval(function(){fix();fix2();},1200);"
         +"document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a'):null;if(a&&a.href&&a.host&&a.host!==location.host&&!/^(javascript|#)/.test(a.getAttribute('href')||'')){var t=a.host.split('.').slice(-2)[0],h=location.host.split('.').slice(-2)[0];if(t.indexOf(h)<0&&h.indexOf(t)<0){e.preventDefault();e.stopImmediatePropagation();}}},true);"
         +"}catch(e){}})();";
 
@@ -141,7 +143,7 @@ public class MainActivity extends Activity {
     }
     private void saveSources(JSONArray a){prefs().edit().putString("ent_sources",a.toString()).apply();}
     private String hostOf(String url){try{String h=Uri.parse(url).getHost();return h==null?"":h.toLowerCase(Locale.ROOT);}catch(Exception e){return "";}}
-    private boolean isAdHost(String host){if(host==null)return false;host=host.toLowerCase(Locale.ROOT);for(String a:AD_HOSTS)if(host.equals(a)||host.endsWith("."+a))return true;return isAdultHost(host);}
+    private boolean isAdHost(String host){if(host==null)return false;host=host.toLowerCase(Locale.ROOT);for(String a:AD_HOSTS)if(host.equals(a)||host.endsWith("."+a))return true;return (isAdultHost(host)||inBlocklist(host))&&!isAllowedSite(host);}
 
     private void showEntertainment(){
         destroyWeb();
@@ -263,6 +265,7 @@ public class MainActivity extends Activity {
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(entertainmentWeb,true);
         final boolean adblock=prefs().getBoolean("ent_adblock",true);
+        if(adblock)entertainmentWeb.addJavascriptInterface(new AdBridge(),"__alb");
         allowedSites.clear();blockedCount=0;allowedSites.add(baseDomain(hostOf(url)));
         String movedTo=sourceMovedTo.get(url);if(movedTo!=null)allowedSites.add(baseDomain(hostOf(movedTo)));
 
@@ -435,7 +438,7 @@ public class MainActivity extends Activity {
 
         HorizontalScrollView chipsScroll=new HorizontalScrollView(this);chipsScroll.setHorizontalScrollBarEnabled(false);
         LinearLayout chips=new LinearLayout(this);chips.setOrientation(0);chips.setPadding(dp(8),dp(4),dp(8),dp(4));
-        String[][] quick={{"🔋 حالة البطارية","ما حالة بطارية هاتفي الآن؟ وهل تنصحني بشيء؟"},{"📶 الشبكة","ما نوع اتصالي الحالي بالإنترنت؟"},{"💡 نصائح تسريع","أعطني نصائح عملية لتسريع هاتفي الأندرويد وتوفير البطارية."},{"🎬 اقترح فيلمًا","اقترح عليّ 5 أفلام عربية أو أجنبية مميزة مع نبذة قصيرة."}};
+        String[][] quick={{"🧹 نظّف الجوال","نظّف جوالي من الملفات المكررة والكبيرة وغير المفيدة"},{"🛠️ أصلح الشبكة","افحص الشبكة وأصلح مشكلة الإنترنت"},{"🩺 فحص الأعطال","افحص أعطال الجهاز وأصلحها"},{"🗂️ رتّب التنزيلات","رتّب ملفات التنزيلات"},{"🔋 حالة البطارية","ما حالة بطارية هاتفي الآن؟ وهل تنصحني بشيء؟"},{"💡 نصائح تسريع","أعطني نصائح عملية لتسريع هاتفي الأندرويد وتوفير البطارية."},{"🎬 اقترح فيلمًا","اقترح عليّ 5 أفلام عربية أو أجنبية مميزة مع نبذة قصيرة."}};
         for(String[] q:quick){TextView c=txt(q[0],13,white,false);c.setPadding(dp(12),dp(6),dp(12),dp(6));c.setBackground(roundBg(panel,dp(16),gold));c.setOnClickListener(v->{chatInput.setText(q[1]);sendAssistantMessage();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.setMarginEnd(dp(6));chips.addView(c,lp);}
         chipsScroll.addView(chips);root.addView(chipsScroll,new LinearLayout.LayoutParams(-1,-2));
 
@@ -498,6 +501,11 @@ public class MainActivity extends Activity {
             case "entertainment":return new String[]{"🎬 فتح الترفيه"};
             case "audit":return new String[]{"🛡️ فتح سجل الحماية"};
             case "settings":return new String[]{"⚙️ إعداد الذكاء الاصطناعي"};
+            case "clean":return new String[]{"🧹 فحص وتنظيف الجوال"};
+            case "organize":return new String[]{"🗂️ ترتيب مجلد التنزيلات"};
+            case "doctor":return new String[]{"🛠️ فحص وإصلاح الأعطال"};
+            case "netfix":return new String[]{"⚡ إصلاح سريع للشبكة"};
+            case "update":return new String[]{"🔄 التحقق من التحديث"};
             default:return null;
         }
     }
@@ -506,6 +514,7 @@ public class MainActivity extends Activity {
         switch(key){
             case "battery":showBattery();break;case "network":showNetwork();break;case "apps":showApps();break;case "files":showFiles();break;
             case "permissions":showPermissions();break;case "entertainment":showEntertainment();break;case "audit":showAudit();break;case "settings":showCloudSettings();break;
+            case "clean":if(hasAllFiles())runCleanScan();else showCleaner();break;case "organize":confirmOrganize();break;case "doctor":showDoctor();break;case "netfix":quickNetFix();break;case "update":checkForUpdate(false);break;
         }
     }
     private void showTyping(){
@@ -522,6 +531,9 @@ public class MainActivity extends Activity {
         if(chatBusy){toast("انتظر حتى ينتهي الرد الحالي.");return;}
         String text=chatInput.getText().toString().trim();if(text.isEmpty()){toast("اكتب رسالتك أولًا.");return;}
         chatInput.setText("");
+        if(FIX_INTENT.matcher(text).find()&&NET_DEVICE.matcher(text).find()){agentDiagnose(text,null);return;}
+        if(text.contains("رتّب ملفات التنزيلات")||text.contains("رتب ملفات التنزيلات")){addChatBubble(text,false,false);String a="🗂️ سأنقل ملفات مجلد Download إلى مجلدات حسب النوع (صور، فيديو، مستندات…) بعد موافقتك.\n[[open:organize]]";conversation.add(message("user",text));conversation.add(message("assistant",a));saveConversation();addChatBubble(a,true,false);confirmOrganize();return;}
+        if(CLEAN_INTENT.matcher(text).find()&&CLEAN_OBJ.matcher(text).find()){agentClean(text);return;}
         conversation.add(message("user",text));saveConversation();addChatBubble(text,false,false);
         if(!aiReady()){String a=offlineAnswer(text);conversation.add(message("assistant",a));saveConversation();addChatBubble(a,true,false);return;}
         chatBusy=true;showTyping();requestCloudAnswer();
@@ -536,9 +548,9 @@ public class MainActivity extends Activity {
         String x=q.toLowerCase(Locale.ROOT);
         String tail="\n\n(أعمل الآن بدون ذكاء اصطناعي. للحصول على إجابات كاملة اضبط مزودًا مجانيًا مثل Gemini أو Groq.)\n[[open:settings]]";
         if(x.contains("بطاري")||x.contains("شحن")||x.contains("حرار"))return "معلومات بطاريتك الآن:\n"+batterySummary()+"\n[[open:battery]]"+tail;
-        if(x.contains("شبك")||x.contains("انترنت")||x.contains("إنترنت")||x.contains("واي"))return "اتصالك الحالي: "+networkSummary()+"\n[[open:network]]"+tail;
+        if(x.contains("شبك")||x.contains("انترنت")||x.contains("إنترنت")||x.contains("واي"))return "اتصالك الحالي: "+networkSummary()+"\nلفحص الشبكة وإصلاحها اضغط:\n[[open:doctor]]\n[[open:netfix]]"+tail;
         if(x.contains("تطبيق")||x.contains("برامج"))return "يمكنك مراجعة التطبيقات المثبتة وأحجامها وأذوناتها من هنا:\n[[open:apps]]"+tail;
-        if(x.contains("ملف")||x.contains("مجلد")||x.contains("مساح")||x.contains("تخزين"))return "يمكنني فحص مجلد تختاره لمعرفة أكبر الملفات والمكررات دون حذف أي شيء:\n[[open:files]]"+tail;
+        if(x.contains("ملف")||x.contains("مجلد")||x.contains("مساح")||x.contains("تخزين"))return "أستطيع فحص الجوال كاملًا وعرض الملفات المكررة والكبيرة وغير المفيدة لتحذفها بعد موافقتك، وترتيب التنزيلات:\n[[open:clean]]\n[[open:organize]]"+tail;
         if(x.contains("اذن")||x.contains("إذن")||x.contains("أذون")||x.contains("صلاح"))return "راجع أذونات التطبيقات من هنا:\n[[open:permissions]]"+tail;
         if(x.contains("فيلم")||x.contains("مسلسل")||x.contains("ترفيه")||x.contains("افلام")||x.contains("أفلام"))return "افتح قسم الترفيه لمشاهدة الأفلام والمسلسلات:\n[[open:entertainment]]"+tail;
         return "لم يتم إعداد مزود ذكاء اصطناعي بعد، لذلك لا أستطيع الإجابة على هذا السؤال."+tail;
@@ -557,6 +569,7 @@ public class MainActivity extends Activity {
         String now=new SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date());
         return "أنت «وكيل Alameeere»، مساعد ذكي عربي داخل تطبيق Android اسمه Alameeere Agent Ultimate. أجب بالعربية بوضوح وإيجاز وبأسلوب ودود، إلا إذا طلب المستخدم لغة أخرى أو تفصيلًا أكثر. يمكنك الإجابة على أي سؤال عام (معلومات، كتابة، برمجة، ترجمة، نصائح).\n"
             +"يمكنك اقتراح فتح أقسام التطبيق بوضع وسم في سطر مستقل بالصيغة [[open:القسم]]، والأقسام المتاحة: battery (البطارية)، network (الشبكة والبيانات)، apps (إدارة التطبيقات)، files (فحص الملفات والمكررات)، permissions (الأذونات)، entertainment (الأفلام والمسلسلات)، audit (سجل الحماية). استخدم الوسم فقط عندما يفيد المستخدم، والوسم يظهر له زرًا يضغطه بنفسه، فلا تدّعِ أنك نفّذت أي إجراء على الهاتف.\n"
+            +"أدوات تنفيذية متاحة لك كأزرار: [[open:clean]] يفحص الجوال كاملًا ويعرض الملفات المكررة والكبيرة وغير المفيدة ليحذفها المستخدم بعد التأكيد، [[open:organize]] يرتب مجلد التنزيلات حسب النوع، [[open:doctor]] يفحص الشبكة والجهاز ويعرض الإصلاحات، [[open:netfix]] إصلاح سريع للشبكة، [[open:update]] التحقق من تحديث التطبيق. عندما تصلك [نتيجة فحص الجهاز التلقائي] اشرح المشاكل بإيجاز ورتّب خطوات الإصلاح العملية وأضف الأزرار المناسبة.\n"
             +"لا تطلب كلمات مرور أو مفاتيح سرية.\n"
             +"معلومات الجهاز الحالية: الطراز "+Build.MANUFACTURER+" "+Build.MODEL+"، أندرويد "+Build.VERSION.RELEASE+"، البطارية "+batterySummary()+"، الاتصال "+networkSummary()+"، الوقت "+now+".";
     }
@@ -682,4 +695,365 @@ public class MainActivity extends Activity {
     private void log(String s){String stamp=new SimpleDateFormat("HH:mm:ss",Locale.getDefault()).format(new Date());audit.add(0,stamp+" — "+s);if(audit.size()>100)audit.remove(audit.size()-1);getPreferences(MODE_PRIVATE).edit().putString("audit",String.join("\n",audit)).apply();}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
     private String formatBytes(long n){if(n<0)return "غير متاح";if(n<1024)return n+" B";double v=n;String[] u={"B","KB","MB","GB","TB"};int i=0;while(v>=1024&&i<u.length-1){v/=1024;i++;}return df.format(v)+" "+u[i];}
+
+    // ======================= حواف الشاشة (Android 15) =======================
+    @SuppressWarnings("deprecation")
+    private void setupInsets(){
+        View content=findViewById(android.R.id.content);if(content==null)return;
+        content.setOnApplyWindowInsetsListener((v,ins)->{
+            int l,t,r,b;
+            if(Build.VERSION.SDK_INT>=30){android.graphics.Insets i=ins.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());l=i.left;t=i.top;r=i.right;b=i.bottom;}
+            else{l=ins.getSystemWindowInsetLeft();t=ins.getSystemWindowInsetTop();r=ins.getSystemWindowInsetRight();b=ins.getSystemWindowInsetBottom();}
+            if(customView!=null){l=t=r=b=0;}
+            v.setPadding(l,t,r,b);return ins;
+        });
+        content.requestApplyInsets();
+    }
+
+    // ======================= التحديث من داخل التطبيق =======================
+    private static final String UPDATE_API="https://api.github.com/repos/m7372/wa/releases/latest";
+    private static final String ACTION_INSTALL_STATUS="com.alameeere.agentultimate.INSTALL_STATUS";
+    @SuppressWarnings("deprecation")
+    private long myVersionCode(){try{PackageInfo p=getPackageManager().getPackageInfo(getPackageName(),0);return Build.VERSION.SDK_INT>=28?p.getLongVersionCode():p.versionCode;}catch(Exception e){return 0;}}
+    private String myVersionName(){try{return getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception e){return "?";}}
+    private String readStreamText(InputStream is)throws IOException{ByteArrayOutputStream out=new ByteArrayOutputStream();try(InputStream in=is){byte[] buf=new byte[8192];int n;while((n=in.read(buf))!=-1)out.write(buf,0,n);}return new String(out.toByteArray(),"UTF-8");}
+    private void checkForUpdate(boolean silent){
+        if(silent){long last=prefs().getLong("upd_last",0);if(System.currentTimeMillis()-last<3*3600_000L)return;}
+        prefs().edit().putLong("upd_last",System.currentTimeMillis()).apply();
+        if(!silent)toast("جارٍ التحقق من وجود تحديث…");
+        new Thread(()->{
+            try{
+                HttpURLConnection c=(HttpURLConnection)new URL(UPDATE_API).openConnection();c.setConnectTimeout(12000);c.setReadTimeout(15000);c.setRequestProperty("Accept","application/vnd.github+json");
+                int code=c.getResponseCode();if(code==404)throw new Exception("لا يوجد إصدار منشور بعد");if(code!=200)throw new Exception("HTTP "+code);
+                JSONObject j=new JSONObject(readStreamText(c.getInputStream()));
+                long remote=0;try{remote=Long.parseLong(j.optString("tag_name","").replaceAll("[^0-9]",""));}catch(Exception ignored){}
+                String apkUrl=null;long size=0;JSONArray as=j.optJSONArray("assets");
+                if(as!=null)for(int i=0;i<as.length();i++){JSONObject a=as.getJSONObject(i);if(a.optString("name").endsWith(".apk")){apkUrl=a.optString("browser_download_url");size=a.optLong("size");break;}}
+                final long r=remote;final String url=apkUrl;final long sz=size;final String notes=(j.optString("name","")+"\n"+j.optString("body","")).trim();
+                runOnUiThread(()->{
+                    if(isFinishing())return;
+                    if(r>myVersionCode()&&url!=null){
+                        new AlertDialog.Builder(this).setTitle("🔄 تحديث جديد متاح").setMessage("الإصدار الحالي: "+myVersionName()+"\nرقم البناء الجديد: "+r+"\nالحجم: "+formatBytes(sz)+(notes.isEmpty()?"":"\n\n"+notes)).setNegativeButton("لاحقًا",null).setPositiveButton("تحديث الآن",(d,w)->downloadAndInstall(url,sz)).show();
+                    }else if(!silent)infoDialog("لا يوجد تحديث","أنت تستخدم أحدث إصدار ("+myVersionName()+").");
+                });
+            }catch(Exception e){if(!silent)runOnUiThread(()->toast("تعذر التحقق من التحديث: "+e.getMessage()));}
+        }).start();
+    }
+    private void downloadAndInstall(String url,long size){
+        if(!getPackageManager().canRequestPackageInstalls()){
+            new AlertDialog.Builder(this).setTitle("إذن تثبيت التحديثات").setMessage("فعّل «السماح من هذا المصدر» لهذا التطبيق، ثم ارجع واضغط «تحديث الآن» مرة أخرى.").setPositiveButton("فتح الإعداد",(d,w)->{try{startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}catch(Exception e){toast("افتح الإعدادات يدويًا");}}).setNegativeButton("إلغاء",null).show();return;}
+        ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);pb.setPadding(dp(24),dp(20),dp(24),dp(20));
+        AlertDialog dlg=new AlertDialog.Builder(this).setTitle("جارٍ تنزيل التحديث…").setView(pb).setCancelable(false).show();
+        new Thread(()->{
+            PackageInstaller.Session session=null;
+            try{
+                HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setInstanceFollowRedirects(true);c.setConnectTimeout(15000);c.setReadTimeout(30000);
+                int code=c.getResponseCode();if(code!=200)throw new Exception("HTTP "+code);
+                long total=c.getContentLengthLong();if(total<=0)total=size;
+                PackageInstaller pi=getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams sp=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                sp.setAppPackageName(getPackageName());if(total>0)sp.setSize(total);
+                int id=pi.createSession(sp);session=pi.openSession(id);
+                try(InputStream in=c.getInputStream();OutputStream out=session.openWrite("update.apk",0,total>0?total:-1)){
+                    byte[] b=new byte[65536];int n;long done=0;int lastP=-1;
+                    while((n=in.read(b))>0){out.write(b,0,n);done+=n;if(total>0){int p=(int)(done*100/total);if(p!=lastP){lastP=p;runOnUiThread(()->pb.setProgress(p));}}}
+                    session.fsync(out);
+                }
+                Intent i=new Intent(this,MainActivity.class).setAction(ACTION_INSTALL_STATUS).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+                int flags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
+                PendingIntent pend=PendingIntent.getActivity(this,id,i,flags);
+                session.commit(pend.getIntentSender());session.close();session=null;
+                runOnUiThread(dlg::dismiss);log("تنزيل التحديث وبدء التثبيت");
+            }catch(Exception e){if(session!=null)try{session.abandon();}catch(Exception ignored){}runOnUiThread(()->{dlg.dismiss();toast("فشل التحديث: "+e.getMessage());});}
+        }).start();
+    }
+    @Override protected void onNewIntent(Intent intent){super.onNewIntent(intent);handleInstallIntent(intent);}
+    @SuppressWarnings("deprecation")
+    private void handleInstallIntent(Intent intent){
+        if(intent==null||!ACTION_INSTALL_STATUS.equals(intent.getAction()))return;
+        int st=intent.getIntExtra(PackageInstaller.EXTRA_STATUS,-999);
+        if(st==PackageInstaller.STATUS_PENDING_USER_ACTION){Intent confirm=intent.getParcelableExtra(Intent.EXTRA_INTENT);if(confirm!=null){confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);try{startActivity(confirm);}catch(Exception e){toast("تعذر فتح شاشة التثبيت");}}}
+        else if(st==PackageInstaller.STATUS_SUCCESS)toast("تم التحديث بنجاح ✅");
+        else if(st!=-999){String m=intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);infoDialog("لم يكتمل التحديث",(st==PackageInstaller.STATUS_FAILURE_CONFLICT||st==PackageInstaller.STATUS_FAILURE_INCOMPATIBLE?"توقيع النسخة المثبتة مختلف. احذف التطبيق مرة واحدة وثبّت آخر نسخة، وبعدها تعمل التحديثات من داخل التطبيق.\n\n":"")+(m==null?"":m));}
+    }
+
+    // ======================= قائمة الحظر الكبيرة =======================
+    private static volatile long[] blockHashes=new long[0];
+    private static long fnv(String s){long h=0xcbf29ce484222325L;for(int i=0;i<s.length();i++){h^=s.charAt(i);h*=0x100000001b3L;}return h;}
+    private static final String BLOCKLIST_URL="https://raw.githubusercontent.com/StevenBlack/hosts/master/alternates/gambling-porn/hosts";
+    private File blocklistFile(){return new File(getFilesDir(),"blockhosts.bin");}
+    private void loadBlocklist(boolean forceDownload){
+        new Thread(()->{
+            try{
+                File f=blocklistFile();
+                if(blockHashes.length==0&&f.exists()){try{blockHashes=readHashes(f);}catch(Exception ignored){}}
+                boolean stale=!f.exists()||System.currentTimeMillis()-f.lastModified()>5L*86400_000L;
+                if(!forceDownload&&!stale)return;
+                HttpURLConnection c=(HttpURLConnection)new URL(BLOCKLIST_URL).openConnection();c.setConnectTimeout(15000);c.setReadTimeout(90000);
+                if(c.getResponseCode()!=200)throw new Exception("HTTP "+c.getResponseCode());
+                long[] arr=new long[262144];int n=0;
+                try(BufferedReader br=new BufferedReader(new InputStreamReader(c.getInputStream(),"UTF-8"))){String line;while((line=br.readLine())!=null){
+                    if(!line.startsWith("0.0.0.0 "))continue;String d=line.substring(8).trim();int cut=d.indexOf(' ');if(cut>0)d=d.substring(0,cut);cut=d.indexOf('#');if(cut>=0)d=d.substring(0,cut).trim();
+                    if(d.isEmpty()||d.equals("0.0.0.0"))continue;if(n==arr.length)arr=Arrays.copyOf(arr,n*2);arr[n++]=fnv(d.toLowerCase(Locale.ROOT));}}
+                arr=Arrays.copyOf(arr,n);Arrays.sort(arr);
+                if(n>1000){try(DataOutputStream o=new DataOutputStream(new BufferedOutputStream(new FileOutputStream(f)))){o.writeInt(n);for(long v:arr)o.writeLong(v);}blockHashes=arr;}
+                final int cnt=n;if(forceDownload)runOnUiThread(()->toast("تم تحديث قائمة الحظر: "+df.format(cnt)+" نطاق"));
+            }catch(Exception e){Log.w("Blocklist","load",e);if(forceDownload)runOnUiThread(()->toast("تعذر تحديث قائمة الحظر"));}
+        }).start();
+    }
+    private long[] readHashes(File f)throws IOException{try(DataInputStream in=new DataInputStream(new BufferedInputStream(new FileInputStream(f)))){int n=in.readInt();long[] a=new long[n];for(int i=0;i<n;i++)a[i]=in.readLong();return a;}}
+    private boolean inBlocklist(String host){long[] a=blockHashes;if(a.length==0||host==null)return false;String h=host;while(true){if(Arrays.binarySearch(a,fnv(h))>=0)return true;int i=h.indexOf('.');if(i<0||h.indexOf('.',i+1)<0)return false;h=h.substring(i+1);}}
+    private class AdBridge{@android.webkit.JavascriptInterface public boolean b(String host){return isAdHost(host);}}
+
+    // ======================= تنظيف وترتيب الجوال =======================
+    private static class CleanItem{File file;String reason,group;long size;boolean checked;}
+    private final ArrayList<CleanItem> cleanItems=new ArrayList<>();
+    private boolean hasAllFiles(){return Build.VERSION.SDK_INT<30?checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE)==PackageManager.PERMISSION_GRANTED:Environment.isExternalStorageManager();}
+    private void requestAllFiles(){
+        if(Build.VERSION.SDK_INT>=30){try{startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,Uri.parse("package:"+getPackageName())));}catch(Exception e){openSettings(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION,"الوصول لكل الملفات");}}
+        else requestPermissions(new String[]{Manifest.permission.READ_EXTERNAL_STORAGE,Manifest.permission.WRITE_EXTERNAL_STORAGE},702);
+    }
+    private void showCleaner(){
+        base("🧹 تنظيف وترتيب الجوال");
+        StatFs st=new StatFs(Environment.getExternalStorageDirectory().getPath());long total=st.getTotalBytes(),free=st.getAvailableBytes();
+        info("مساحة التخزين","المستخدم: "+formatBytes(total-free)+" من "+formatBytes(total)+"\nالمتاح: "+formatBytes(free)+" ("+(total>0?free*100/total:0)+"%)");
+        if(!hasAllFiles()){info("صلاحية مطلوبة","لفحص الجوال كاملًا وحذف ما تختاره، فعّل «السماح بإدارة كل الملفات» لهذا التطبيق ثم ارجع.");button(page,"🔓 منح صلاحية الملفات",this::requestAllFiles);button(page,"↻ تحقّقت، أعد المحاولة",this::showCleaner);return;}
+        button(page,"🔍 فحص شامل (مكررة • كبيرة • غير مفيدة)",this::runCleanScan);
+        button(page,"🗂️ ترتيب مجلد التنزيلات حسب النوع",this::confirmOrganize);
+        if(!cleanItems.isEmpty())button(page,"📋 عرض نتائج آخر فحص",this::showCleanResults);
+        info("الأمان","لا يُحذف أي ملف إلا بعد مراجعتك وتأكيدك. الملفات الكبيرة لا تُحدد تلقائيًا، وتبقى أقدم نسخة من كل ملف مكرر.");
+    }
+    private CleanItem ci(File f,String reason,String group,boolean checked){CleanItem c=new CleanItem();c.file=f;c.reason=reason;c.group=group;c.checked=checked;c.size=f.isFile()?f.length():0;return c;}
+    private void walk(File dir,ArrayList<File> out,ArrayList<File> emptyDirs,int depth,TextView status){
+        if(depth>16||out.size()>250000)return;
+        String p=dir.getAbsolutePath();
+        if(p.endsWith("/Android/data")||p.endsWith("/Android/obb"))return;
+        File[] list=dir.listFiles();if(list==null)return;
+        if(list.length==0){if(depth>=2&&!p.contains("/Android/"))emptyDirs.add(dir);return;}
+        for(File f:list){
+            if(f.isDirectory()){String n=f.getName();if(n.startsWith(".")&&!n.equals(".thumbnails"))continue;walk(f,out,emptyDirs,depth+1,status);}
+            else{out.add(f);if(out.size()%2000==0){int c=out.size();runOnUiThread(()->status.setText("جارٍ قراءة الملفات… "+c));}}
+        }
+    }
+    private String fileFingerprint(File f){
+        try(RandomAccessFile r=new RandomAccessFile(f,"r")){
+            MessageDigest md=MessageDigest.getInstance("SHA-256");long len=r.length();byte[] b=new byte[65536];
+            if(len<=64L*1024*1024){int n;while((n=r.read(b))>0)md.update(b,0,n);}
+            else{long[] offs={0,len/4,len/2,3*len/4,len-1048576};for(long o:offs){r.seek(Math.max(0,o));long left=1048576;int n;while(left>0&&(n=r.read(b,0,(int)Math.min(b.length,left)))>0){md.update(b,0,n);left-=n;}}}
+            StringBuilder s=new StringBuilder();for(byte v:md.digest())s.append(String.format(Locale.US,"%02x",v));return len+":"+s;
+        }catch(Exception e){return null;}
+    }
+    private void runCleanScan(){
+        if(!hasAllFiles()){showCleaner();return;}
+        base("🔍 جارٍ فحص الجوال…");
+        TextView status=txt("جارٍ قراءة الملفات…",14,muted,false);page.addView(status);page.addView(new ProgressBar(this));
+        new Thread(()->{
+            ArrayList<File> all=new ArrayList<>();ArrayList<File> emptyDirs=new ArrayList<>();
+            File root=Environment.getExternalStorageDirectory();String rootPath=root.getAbsolutePath();
+            walk(root,all,emptyDirs,0,status);
+            ArrayList<CleanItem> items=new ArrayList<>();HashSet<String> used=new HashSet<>();long now=System.currentTimeMillis();
+            for(File f:all){String n=f.getName().toLowerCase(Locale.ROOT),p=f.getAbsolutePath().toLowerCase(Locale.ROOT);String reason=null;long len=f.length();
+                if(len==0)reason="ملف فارغ (0 بايت)";
+                else if(p.contains("/.thumbnails/"))reason="صور مصغّرة مؤقتة (يعيد النظام إنشاءها)";
+                else if(n.endsWith(".tmp")||n.endsWith(".temp")||n.endsWith(".crdownload")||n.endsWith(".part")||n.endsWith(".partial"))reason="ملف مؤقت أو تنزيل غير مكتمل";
+                else if(n.endsWith(".log")||n.endsWith(".bak")||n.endsWith(".old"))reason="سجل أو نسخة احتياطية قديمة";
+                else if((n.endsWith(".apk")||n.endsWith(".xapk"))&&(p.contains("/download/")||p.contains("/bluetooth/")||p.contains("/telegram/"))&&now-f.lastModified()>2L*86400_000L)reason="ملف تثبيت APK قديم (التطبيق مثبت أو لم يعد مطلوبًا)";
+                else if(p.contains("/lost.dir/"))reason="بقايا ملفات من بطاقة الذاكرة";
+                if(reason!=null){items.add(ci(f,reason,"🗑️ ملفات غير مفيدة",true));used.add(f.getAbsolutePath());}
+            }
+            for(File d:emptyDirs)items.add(ci(d,"مجلد فارغ","🗑️ ملفات غير مفيدة",true));
+            runOnUiThread(()->status.setText("جارٍ البحث عن الملفات المكررة… ("+df.format(all.size())+" ملف)"));
+            HashMap<Long,ArrayList<File>> bySize=new HashMap<>();
+            for(File f:all){long len=f.length();if(len>=4096&&!used.contains(f.getAbsolutePath()))bySize.computeIfAbsent(len,k->new ArrayList<>()).add(f);}
+            int checked=0;
+            for(ArrayList<File> g:bySize.values()){if(g.size()<2)continue;
+                HashMap<String,ArrayList<File>> byHash=new HashMap<>();
+                for(File f:g){String h=fileFingerprint(f);if(h!=null)byHash.computeIfAbsent(h,k->new ArrayList<>()).add(f);if(++checked%200==0){int c=checked;runOnUiThread(()->status.setText("جارٍ مقارنة الملفات المتشابهة… "+c));}}
+                for(ArrayList<File> same:byHash.values()){if(same.size()<2)continue;
+                    Collections.sort(same,(a,b)->Long.compare(a.lastModified(),b.lastModified()));
+                    String keep=same.get(0).getAbsolutePath().replace(rootPath,"");
+                    for(int i=1;i<same.size();i++){items.add(ci(same.get(i),"نسخة مكررة — الأصل محفوظ في: "+keep,"📑 ملفات مكررة",true));used.add(same.get(i).getAbsolutePath());}
+                }
+            }
+            ArrayList<File> big=new ArrayList<>();for(File f:all)if(f.length()>=100L*1024*1024&&!used.contains(f.getAbsolutePath()))big.add(f);
+            Collections.sort(big,(a,b)->Long.compare(b.length(),a.length()));
+            SimpleDateFormat sdf=new SimpleDateFormat("yyyy/MM/dd",Locale.US);
+            for(int i=0;i<Math.min(100,big.size());i++){File f=big.get(i);items.add(ci(f,"ملف كبير • آخر تعديل "+sdf.format(new Date(f.lastModified())),"📦 ملفات كبيرة (راجعها بنفسك)",false));}
+            final int files=all.size();
+            runOnUiThread(()->{if(isFinishing())return;cleanItems.clear();cleanItems.addAll(items);log("فحص الجوال: "+files+" ملف، "+items.size()+" نتيجة");showCleanResults();});
+        }).start();
+    }
+    @SuppressWarnings("deprecation")
+    private void openFileExternally(File f){
+        try{StrictMode.setVmPolicy(new StrictMode.VmPolicy.Builder().build());String n=f.getName();String ext=n.contains(".")?n.substring(n.lastIndexOf('.')+1).toLowerCase(Locale.ROOT):"";String mime=android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext);
+            Intent i=new Intent(Intent.ACTION_VIEW);i.setDataAndType(Uri.fromFile(f),mime==null?"*/*":mime);i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);startActivity(i);}catch(Exception e){toast("لا يوجد تطبيق لفتح هذا الملف");}
+    }
+    private void showCleanResults(){
+        base("📋 نتائج فحص الجوال");
+        if(cleanItems.isEmpty()){info("الجوال نظيف ✅","لم أجد ملفات مكررة أو غير مفيدة أو كبيرة.");button(page,"↩ رجوع",this::showCleaner);return;}
+        LinkedHashMap<String,ArrayList<CleanItem>> groups=new LinkedHashMap<>();
+        for(String g:new String[]{"📑 ملفات مكررة","🗑️ ملفات غير مفيدة","📦 ملفات كبيرة (راجعها بنفسك)"})groups.put(g,new ArrayList<>());
+        for(CleanItem c:cleanItems)groups.computeIfAbsent(c.group,k->new ArrayList<>()).add(c);
+        TextView summary=txt("",15,gold,true);page.addView(summary);
+        Runnable upd=()->{long s=0;int n=0;for(CleanItem c:cleanItems)if(c.checked){s+=c.size;n++;}summary.setText("المحدد للحذف: "+n+" عنصر • "+formatBytes(s));};
+        button(page,"🗑️ حذف المحدد",this::confirmDelete);
+        String rootPath=Environment.getExternalStorageDirectory().getAbsolutePath();
+        for(Map.Entry<String,ArrayList<CleanItem>> e:groups.entrySet()){
+            if(e.getValue().isEmpty())continue;
+            long gs=0;for(CleanItem c:e.getValue())gs+=c.size;
+            heading(e.getKey()+" — "+e.getValue().size()+" • "+formatBytes(gs));
+            LinearLayout row=new LinearLayout(this);row.setOrientation(0);
+            TextView all=txt("✔ تحديد الكل",13,gold,true);TextView none=txt("     ✖ إلغاء التحديد",13,muted,true);row.addView(all);row.addView(none);page.addView(row);
+            ArrayList<CheckBox> boxes=new ArrayList<>();int shown=0;
+            for(CleanItem c:e.getValue()){
+                if(shown++>=300){c.checked=false;continue;}
+                CheckBox cb=new CheckBox(this);cb.setChecked(c.checked);cb.setTextColor(white);cb.setButtonTintList(ColorStateList.valueOf(gold));cb.setTextSize(12);cb.setPadding(dp(4),dp(6),dp(4),dp(6));
+                cb.setText(c.file.getName()+"  ("+formatBytes(c.size)+")\n"+c.file.getAbsolutePath().replace(rootPath,"")+"\n"+c.reason);
+                cb.setOnCheckedChangeListener((v,ch)->{c.checked=ch;upd.run();});
+                cb.setOnLongClickListener(v->{openFileExternally(c.file);return true;});
+                page.addView(cb);boxes.add(cb);
+            }
+            all.setOnClickListener(v->{for(CheckBox b:boxes)b.setChecked(true);});
+            none.setOnClickListener(v->{for(CheckBox b:boxes)b.setChecked(false);});
+        }
+        info("تلميح","اضغط مطولًا على أي ملف لمعاينته قبل الحذف.");
+        upd.run();
+    }
+    private void confirmDelete(){
+        ArrayList<CleanItem> sel=new ArrayList<>();long s=0;for(CleanItem c:cleanItems)if(c.checked){sel.add(c);s+=c.size;}
+        if(sel.isEmpty()){toast("لم تحدد أي ملف.");return;}
+        new AlertDialog.Builder(this).setTitle("تأكيد الحذف").setMessage("سيتم حذف "+sel.size()+" عنصر نهائيًا وتحرير "+formatBytes(s)+".\nلا يمكن التراجع عن ذلك.").setNegativeButton("إلغاء",null).setPositiveButton("احذف",(d,w)->deleteItems(sel)).show();
+    }
+    private void deleteItems(ArrayList<CleanItem> sel){
+        base("🗑️ جارٍ الحذف…");page.addView(new ProgressBar(this));
+        new Thread(()->{int ok=0,fail=0;long freed=0;HashSet<String> paths=new HashSet<>();
+            for(CleanItem c:sel){boolean r;if(c.file.isDirectory()){String[] l=c.file.list();r=l!=null&&l.length==0&&c.file.delete();}else r=c.file.delete();if(r){ok++;freed+=c.size;paths.add(c.file.getAbsolutePath());}else fail++;}
+            try{android.media.MediaScannerConnection.scanFile(this,paths.toArray(new String[0]),null,null);}catch(Exception ignored){}
+            final int o=ok,f=fail;final long fr=freed;
+            runOnUiThread(()->{cleanItems.removeIf(c->paths.contains(c.file.getAbsolutePath()));log("حذف "+o+" ملف وتحرير "+formatBytes(fr));showCleaner();infoDialog("تم التنظيف ✅","حُذف "+o+" عنصر وتحرّرت "+formatBytes(fr)+(f>0?"\nتعذر حذف "+f+" عنصر.":""));});
+        }).start();
+    }
+    private static final String[][] ORGANIZE_TYPES={{"صور","jpg,jpeg,png,gif,webp,heic,bmp"},{"فيديو","mp4,mkv,avi,mov,3gp,webm,ts,m4v"},{"صوتيات","mp3,m4a,aac,wav,ogg,opus,flac,amr"},{"مستندات","pdf,doc,docx,xls,xlsx,ppt,pptx,txt,csv,rtf,odt"},{"تطبيقات APK","apk,xapk,apks"},{"مضغوطات","zip,rar,7z,tar,gz"}};
+    private String typeFolder(String name){int i=name.lastIndexOf('.');if(i<0)return null;String ext=name.substring(i+1).toLowerCase(Locale.ROOT);for(String[] t:ORGANIZE_TYPES)for(String e:t[1].split(","))if(e.equals(ext))return t[0];return null;}
+    private void confirmOrganize(){
+        if(!hasAllFiles()){showCleaner();return;}
+        File dl=Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+        File[] list=dl.listFiles();int n=0;if(list!=null)for(File f:list)if(f.isFile()&&typeFolder(f.getName())!=null)n++;
+        if(n==0){infoDialog("ترتيب التنزيلات","مجلد التنزيلات مرتب بالفعل.");return;}
+        new AlertDialog.Builder(this).setTitle("ترتيب التنزيلات").setMessage("سيتم نقل "+n+" ملف داخل مجلد Download إلى مجلدات فرعية:\nصور • فيديو • صوتيات • مستندات • تطبيقات APK • مضغوطات\n\nلن يُحذف أي ملف.").setNegativeButton("إلغاء",null).setPositiveButton("رتّب",(d,w)->organizeDownloads()).show();
+    }
+    private void organizeDownloads(){
+        new Thread(()->{File dl=Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);File[] list=dl.listFiles();int moved=0,fail=0;ArrayList<String> scan=new ArrayList<>();
+            if(list!=null)for(File f:list){if(!f.isFile())continue;String t=typeFolder(f.getName());if(t==null)continue;File dir=new File(dl,t);dir.mkdirs();File dest=new File(dir,f.getName());int k=1;
+                while(dest.exists()){String n=f.getName();int dot=n.lastIndexOf('.');dest=new File(dir,(dot>0?n.substring(0,dot):n)+" ("+(k++)+")"+(dot>0?n.substring(dot):""));}
+                if(f.renameTo(dest)){moved++;scan.add(f.getAbsolutePath());scan.add(dest.getAbsolutePath());}else fail++;}
+            try{android.media.MediaScannerConnection.scanFile(this,scan.toArray(new String[0]),null,null);}catch(Exception ignored){}
+            final int m=moved,fl=fail;runOnUiThread(()->{log("ترتيب التنزيلات: نقل "+m+" ملف");infoDialog("تم الترتيب ✅","نُقل "+m+" ملف إلى مجلدات حسب النوع داخل Download."+(fl>0?"\nتعذر نقل "+fl+" ملف.":""));});
+        }).start();
+    }
+
+    // ======================= إصلاح الشبكة والأعطال =======================
+    private void showDoctor(){
+        base("🛠️ إصلاح الشبكة والأعطال");
+        page.addView(txt("جارٍ فحص الجهاز والشبكة…",14,muted,false));page.addView(new ProgressBar(this));
+        new Thread(()->{ArrayList<String[]> r=runDiagnostics();runOnUiThread(()->{if(!isFinishing())renderDoctor(r);});}).start();
+    }
+    @SuppressWarnings("deprecation")
+    private ArrayList<String[]> runDiagnostics(){
+        ArrayList<String[]> out=new ArrayList<>();
+        ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);
+        Network nw=cm==null?null:cm.getActiveNetwork();NetworkCapabilities nc=nw==null?null:cm.getNetworkCapabilities(nw);
+        boolean airplane=Settings.Global.getInt(getContentResolver(),Settings.Global.AIRPLANE_MODE_ON,0)==1;
+        if(airplane)out.add(new String[]{"bad","وضع الطيران مفعّل","كل الاتصالات متوقفة. أوقف وضع الطيران.","airplane"});
+        if(nc==null)out.add(new String[]{"bad","لا يوجد اتصال بالشبكة","الجهاز غير متصل بـ Wi‑Fi ولا ببيانات الهاتف.","internet_panel"});
+        else{
+            boolean validated=nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+            out.add(new String[]{validated?"ok":"warn","نوع الاتصال: "+networkSummary(),validated?"النظام تحقق من وصول الإنترنت.":"متصل بالشبكة لكن النظام لم يتأكد من وصول الإنترنت.",validated?"":"internet_panel"});
+            if(nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL))out.add(new String[]{"bad","الشبكة تطلب تسجيل دخول","هذه شبكة Wi‑Fi عامة تحتاج صفحة دخول.","wifi"});
+            if(nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN))out.add(new String[]{"warn","VPN مفعّل","إذا كان الإنترنت بطيئًا أو لا يعمل، جرّب إيقاف الـVPN.","vpn"});
+            int down=nc.getLinkDownstreamBandwidthKbps();if(down>0)out.add(new String[]{down<1000?"warn":"ok","السرعة التقديرية للرابط",down>=1000?df.format(down/1000.0)+" Mbps":down+" Kbps",""});
+            if(nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)){try{WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);int rssi=wm.getConnectionInfo().getRssi();int lvl=WifiManager.calculateSignalLevel(rssi,5);
+                out.add(new String[]{lvl<=1?"bad":lvl==2?"warn":"ok","قوة إشارة Wi‑Fi",rssi+" dBm ("+(lvl*25)+"%)"+(lvl<=2?" — اقترب من الراوتر أو أعد تشغيله.":""),lvl<=2?"wifi":""});}catch(Exception ignored){}}
+        }
+        long t0=System.currentTimeMillis();boolean dnsOk=false;try{java.net.InetAddress.getByName("www.google.com");dnsOk=true;}catch(Exception ignored){}long dnsMs=System.currentTimeMillis()-t0;
+        out.add(new String[]{dnsOk?(dnsMs>1500?"warn":"ok"):"bad","تحويل أسماء المواقع (DNS)",dnsOk?"يعمل خلال "+dnsMs+" ms"+(dnsMs>1500?" — بطيء، جرّب DNS خاص: dns.google":""):"لا يعمل: المواقع لن تفتح رغم وجود اتصال. فعّل DNS خاص: dns.google",dnsOk&&dnsMs<=1500?"":"private_dns"});
+        int code=-1;long httpMs=0;try{long t=System.currentTimeMillis();HttpURLConnection c=(HttpURLConnection)new URL("https://connectivitycheck.gstatic.com/generate_204").openConnection();c.setConnectTimeout(7000);c.setReadTimeout(7000);c.setInstanceFollowRedirects(false);code=c.getResponseCode();httpMs=System.currentTimeMillis()-t;c.disconnect();}catch(Exception ignored){}
+        out.add(new String[]{code==204?(httpMs>2000?"warn":"ok"):"bad","الوصول الفعلي للإنترنت",code==204?"يعمل • زمن الاستجابة "+httpMs+" ms"+(httpMs>2000?" — بطيء":""):code>0?"الشبكة تعيد توجيهك (رمز "+code+") — قد تحتاج تسجيل دخول للشبكة.":"تعذر الوصول للإنترنت.",code==204&&httpMs<=2000?"":"internet_panel"});
+        try{String mode=Settings.Global.getString(getContentResolver(),"private_dns_mode");if("hostname".equals(mode))out.add(new String[]{"ok","DNS خاص","مفعّل: "+Settings.Global.getString(getContentResolver(),"private_dns_specifier"),""});}catch(Exception ignored){}
+        StatFs sf=new StatFs(Environment.getDataDirectory().getPath());long free=sf.getAvailableBytes(),tot=sf.getTotalBytes();int pct=(int)(tot>0?free*100/tot:100);
+        out.add(new String[]{pct<10?"bad":pct<20?"warn":"ok","مساحة التخزين","المتاح "+formatBytes(free)+" ("+pct+"%)"+(pct<20?" — قلة المساحة تسبب البطء وتعليق التطبيقات.":""),pct<20?"clean":""});
+        ActivityManager am=(ActivityManager)getSystemService(ACTIVITY_SERVICE);ActivityManager.MemoryInfo mi=new ActivityManager.MemoryInfo();am.getMemoryInfo(mi);int rp=(int)(mi.availMem*100/Math.max(1,mi.totalMem));
+        out.add(new String[]{mi.lowMemory||rp<12?"bad":rp<25?"warn":"ok","الذاكرة العشوائية RAM","المتاح "+formatBytes(mi.availMem)+" من "+formatBytes(mi.totalMem)+(rp<25?" — أغلق التطبيقات المفتوحة أو أعد تشغيل الجهاز.":""),rp<25?"restart":""});
+        Intent b=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+        if(b!=null){double tc=b.getIntExtra(BatteryManager.EXTRA_TEMPERATURE,0)/10.0;int health=b.getIntExtra(BatteryManager.EXTRA_HEALTH,0);
+            out.add(new String[]{tc>=45?"bad":tc>=40?"warn":"ok","حرارة البطارية",tc+"°C"+(tc>=40?" — الجهاز ساخن: أوقف الشحن والألعاب واتركه يبرد.":""),""});
+            if(health==BatteryManager.BATTERY_HEALTH_DEAD||health==BatteryManager.BATTERY_HEALTH_OVERHEAT||health==BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE)out.add(new String[]{"bad","صحة البطارية","النظام يبلغ عن مشكلة في البطارية. افحصها لدى مركز صيانة.","battery"});}
+        long up=SystemClock.elapsedRealtime();long days=up/86400000L;
+        out.add(new String[]{days>=7?"warn":"ok","مدة التشغيل منذ آخر إعادة تشغيل",days>0?days+" يوم":(up/3600000L)+" ساعة",days>=7?"restart":""});
+        PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);if(pm!=null&&pm.isPowerSaveMode())out.add(new String[]{"warn","وضع توفير الطاقة مفعّل","قد يبطئ الجهاز ويؤخر الإشعارات ويقيد البيانات في الخلفية.","battery_saver"});
+        try{if(cm!=null&&cm.getRestrictBackgroundStatus()==ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)out.add(new String[]{"warn","موفّر البيانات مفعّل","التطبيقات لا تستخدم الإنترنت في الخلفية.","data_saver"});}catch(Exception ignored){}
+        try{if(Settings.Global.getInt(getContentResolver(),Settings.Global.AUTO_TIME,1)==0)out.add(new String[]{"warn","التاريخ والوقت يدوي","الوقت الخاطئ يمنع فتح المواقع الآمنة. فعّل الضبط التلقائي.","datetime"});}catch(Exception ignored){}
+        return out;
+    }
+    private String diagText(ArrayList<String[]> rows){StringBuilder s=new StringBuilder();for(String[] r:rows)s.append("bad".equals(r[0])?"🔴 ":"warn".equals(r[0])?"🟡 ":"🟢 ").append(r[1]).append(": ").append(r[2]).append('\n');return s.toString().trim();}
+    private void renderDoctor(ArrayList<String[]> rows){
+        base("🛠️ إصلاح الشبكة والأعطال");
+        int bad=0,warn=0;for(String[] r:rows){if("bad".equals(r[0]))bad++;else if("warn".equals(r[0]))warn++;}
+        info(bad==0&&warn==0?"✅ كل شيء سليم":"نتيجة الفحص",(bad>0?"🔴 مشاكل: "+bad+"\n":"")+(warn>0?"🟡 تنبيهات: "+warn+"\n":"")+"🟢 سليم: "+(rows.size()-bad-warn));
+        button(page,"⚡ إصلاح سريع للشبكة",this::quickNetFix);
+        for(String[] r:rows){String icon="bad".equals(r[0])?"🔴 ":"warn".equals(r[0])?"🟡 ":"🟢 ";info(icon+r[1],r[2]);if(!r[3].isEmpty()){String l=fixLabel(r[3]);if(l!=null){final String k=r[3];button(page,"🔧 "+l,()->runFix(k));}}}
+        button(page,"↻ إعادة الفحص",this::showDoctor);
+        final String rep=diagText(rows);
+        button(page,"🤖 اشرح لي النتيجة (الوكيل)",()->{showAssistant();agentDiagnose("اشرح نتيجة فحص جهازي ورتّب خطوات الإصلاح",rows);});
+        log("فحص الأعطال: "+bad+" مشكلة، "+warn+" تنبيه");
+    }
+    private String fixLabel(String k){switch(k){case "airplane":return "إيقاف وضع الطيران";case "internet_panel":return "لوحة الإنترنت السريعة";case "wifi":return "إعدادات Wi‑Fi";case "vpn":return "إعدادات VPN";case "private_dns":return "ضبط DNS خاص (نسخ dns.google)";case "clean":return "تنظيف الجوال";case "restart":return "طريقة إعادة التشغيل";case "battery":return "تفاصيل البطارية";case "battery_saver":return "إعدادات توفير الطاقة";case "data_saver":return "إعدادات موفّر البيانات";case "datetime":return "إعدادات التاريخ والوقت";default:return null;}}
+    private void runFix(String k){log("إصلاح: "+k);switch(k){
+        case "airplane":openSettings(Settings.ACTION_AIRPLANE_MODE_SETTINGS,"وضع الطيران");break;
+        case "internet_panel":openSettings(Build.VERSION.SDK_INT>=29?Settings.Panel.ACTION_INTERNET_CONNECTIVITY:Settings.ACTION_WIRELESS_SETTINGS,"الإنترنت");break;
+        case "wifi":openSettings(Build.VERSION.SDK_INT>=29?Settings.Panel.ACTION_WIFI:Settings.ACTION_WIFI_SETTINGS,"Wi‑Fi");break;
+        case "vpn":openSettings("android.settings.VPN_SETTINGS","VPN");break;
+        case "private_dns":{ClipboardManager cb=(ClipboardManager)getSystemService(CLIPBOARD_SERVICE);if(cb!=null)cb.setPrimaryClip(ClipData.newPlainText("dns","dns.google"));toast("نُسخ dns.google — افتح «DNS خاص» والصقه في اسم المضيف");openSettings(Settings.ACTION_WIRELESS_SETTINGS,"الشبكة");break;}
+        case "clean":showCleaner();break;
+        case "restart":infoDialog("إعادة التشغيل","اضغط مطولًا على زر التشغيل (أو زر التشغيل مع خفض الصوت في بعض الأجهزة) ثم اختر «إعادة التشغيل». إعادة التشغيل مرة أسبوعيًا تحل كثيرًا من البطء والتعليق.");break;
+        case "battery":showBattery();break;
+        case "battery_saver":openSettings(Settings.ACTION_BATTERY_SAVER_SETTINGS,"توفير الطاقة");break;
+        case "data_saver":openSettings(Settings.ACTION_DATA_USAGE_SETTINGS,"البيانات");break;
+        case "datetime":openSettings(Settings.ACTION_DATE_SETTINGS,"التاريخ والوقت");break;
+    }}
+    private void quickNetFix(){
+        try{WebView w=new WebView(this);w.clearCache(true);w.destroy();}catch(Exception ignored){}
+        try{java.security.Security.setProperty("networkaddress.cache.ttl","0");}catch(Exception ignored){}
+        try{ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);Network n=cm.getActiveNetwork();if(n!=null)cm.reportNetworkConnectivity(n,false);}catch(Exception ignored){}
+        log("إصلاح سريع للشبكة");
+        new AlertDialog.Builder(this).setTitle("⚡ إصلاح سريع").setMessage("نظّفت ذاكرة الاتصال المؤقتة وطلبت من النظام إعادة فحص الشبكة.\n\nإذا بقيت المشكلة نفّذ بالترتيب:\n1) شغّل وضع الطيران 10 ثوانٍ ثم أوقفه.\n2) انسَ شبكة Wi‑Fi وأعد الاتصال بها.\n3) أعد تشغيل الراوتر.\n4) فعّل DNS خاص: dns.google\n5) إعادة ضبط إعدادات الشبكة من إعدادات النظام.").setPositiveButton("وضع الطيران",(d,w)->runFix("airplane")).setNeutralButton("إعادة الفحص",(d,w)->showDoctor()).setNegativeButton("إغلاق",null).show();
+    }
+    private String fixToTag(String k){switch(k){case "clean":return "clean";case "private_dns":case "internet_panel":case "wifi":case "airplane":return "netfix";default:return null;}}
+    private void agentDiagnose(String userText,ArrayList<String[]> preRows){
+        if(chatBusy){toast("انتظر حتى ينتهي الرد الحالي.");return;}
+        addChatBubble(userText,false,false);chatBusy=true;showTyping();
+        new Thread(()->{
+            ArrayList<String[]> rows=preRows!=null?preRows:runDiagnostics();String rep=diagText(rows);
+            runOnUiThread(()->{
+                conversation.add(message("user",userText+"\n\n[نتيجة فحص الجهاز التلقائي من التطبيق]\n"+rep));saveConversation();
+                if(aiReady()){requestCloudAnswer();return;}
+                chatBusy=false;hideTyping();
+                int bad=0;for(String[] r:rows)if(!"ok".equals(r[0]))bad++;
+                String a="🩺 فحصت جهازك والشبكة:\n\n"+rep+"\n\n"+(bad==0?"لا توجد مشاكل واضحة ✅":"وجدت "+bad+" نقطة تحتاج انتباهك. اضغط الأزرار للإصلاح:")+"\n[[open:netfix]]\n[[open:doctor]]"+(rep.contains("مساحة التخزين")&&rep.contains("🔴 مساحة")||rep.contains("🟡 مساحة")?"\n[[open:clean]]":"");
+                conversation.add(message("assistant",a));saveConversation();addChatBubble(a,true,false);
+            });
+        }).start();
+    }
+    private void agentClean(String userText){
+        addChatBubble(userText,false,false);
+        StatFs st=new StatFs(Environment.getExternalStorageDirectory().getPath());long total=st.getTotalBytes(),free=st.getAvailableBytes();
+        String a="🧹 مساحة جوالك: المتاح "+formatBytes(free)+" من "+formatBytes(total)+".\n"+(hasAllFiles()?"سأفحص الجوال كاملًا وأعرض لك الملفات المكررة والكبيرة وغير المفيدة، ولن أحذف شيئًا قبل موافقتك.":"أحتاج أولًا صلاحية «إدارة كل الملفات» لأفحص الجوال وأحذف ما تختاره.")+"\n[[open:clean]]\n[[open:organize]]";
+        conversation.add(message("user",userText));conversation.add(message("assistant",a));saveConversation();addChatBubble(a,true,false);
+        if(hasAllFiles())new android.os.Handler(Looper.getMainLooper()).postDelayed(()->{if("chat".equals(screen))runCleanScan();},1200);
+    }
+    private static final java.util.regex.Pattern FIX_INTENT=java.util.regex.Pattern.compile("(اصلح|أصلح|إصلاح|اصلاح|افحص|فحص|عطل|أعطال|اعطال|مشكل|لا يعمل|ما يشتغل|مايشتغل|بطيء|بطئ|بطء|يعلق|تعليق|معلق|يهنق|ثقيل)");
+    private static final java.util.regex.Pattern NET_DEVICE=java.util.regex.Pattern.compile("(شبك|نت|إنترنت|انترنت|واي|wifi|wi-fi|dns|جوال|جهاز|هاتف|تلفون|موبايل|بطاري|سخون|حرار)",java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern CLEAN_INTENT=java.util.regex.Pattern.compile("(نظف|نظّف|تنظيف|مكرر|احذف|حذف|رتب|رتّب|ترتيب|فرّغ|فرغ|وفر مساحة|المساحة ممتلئ|ممتلئة)");
+    private static final java.util.regex.Pattern CLEAN_OBJ=java.util.regex.Pattern.compile("(ملف|جوال|هاتف|تلفون|موبايل|مساحة|تخزين|جهاز|تنزيل|صور|فيديو)");
+
 }
