@@ -104,7 +104,23 @@ public class MainActivity extends Activity {
         {"MySeed","https://m.myseed.tv/"},
         {"Akwam","https://akwams.org/"}
     };
-    private static final String[] AD_HOSTS={"doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","popads.net","popcash.net","propellerads.com","propellerclick.com","adsterra.com","exoclick.com","exosrv.com","juicyads.com","onclickads.net","onclkds.com","hilltopads.net","trafficjunky.net","adcash.com","clickadu.com","mgid.com","taboola.com","outbrain.com","a-ads.com","yllix.com","monetag.com","highperformanceformat.com","profitablecpmrate.com","profitabledisplaynetwork.com","effectivegatecpm.com","realsrv.com","bidgear.com","adskeeper.com","pushame.com","richpartners.co","popunder.net","clickaine.com","galaksion.com","admaven.com","ad-maven.com","pushwhy.com","notifpush.com","adf.ly","shorte.st"};
+    private static final String[] AD_HOSTS={"doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","popads.net","popcash.net","propellerads.com","propellerclick.com","adsterra.com","exoclick.com","exosrv.com","juicyads.com","onclickads.net","onclkds.com","hilltopads.net","trafficjunky.net","adcash.com","clickadu.com","mgid.com","taboola.com","outbrain.com","a-ads.com","yllix.com","monetag.com","highperformanceformat.com","profitablecpmrate.com","profitabledisplaynetwork.com","effectivegatecpm.com","realsrv.com","bidgear.com","adskeeper.com","pushame.com","richpartners.co","popunder.net","clickaine.com","galaksion.com","admaven.com","ad-maven.com","pushwhy.com","notifpush.com","adf.ly","shorte.st","popmyads.com","adnxs.com","adsrvr.org","zeropark.com","clickadilla.com","tsyndicate.com","trafficstars.com","trafficfactory.biz","ero-advertising.com","plugrush.com","adspyglass.com","acint.net","bngpt.com","dtscout.com","onclicka.com","onclickalgo.com","onclickperformance.com","pushnest.com","pushengage.com","adsco.re","cpmstar.com","revcontent.com","vidoomy.com","aclib.net","toprevenuegate.com","displayvertising.com","whitepoppy.com","stripchat.com","chaturbate.com","livejasmin.com","bongacams.com","camsoda.com","dolohen.com","sexemulator.com","juicyads.me","crakrevenue.com","adtng.com","landingtrk.com","go.oclasrv.com","oclasrv.com","pemsrv.com","s.magsrv.com","magsrv.com","ufouxbwn.com"};
+    private static final String[] ADULT_WORDS={"porn","xxx","xnxx","xvideo","xhamster","redtube","youporn","pornhub","sex","nude","hentai","milf","erotic","escort","fuck","adult","onlyfans","camgirl","livecam","spankbang","brazzers","nsfw","sax","sexy","neked","naked","3gp-","sharmota","nik","a7a"};
+    private boolean isAdultHost(String host){if(host==null)return false;host=host.toLowerCase(Locale.ROOT);for(String w:ADULT_WORDS){if(w.length()<=3){for(String part:host.split("[.\\-]"))if(part.equals(w))return true;}else if(host.contains(w))return true;}return false;}
+    private String baseDomain(String host){if(host==null)return "";host=host.toLowerCase(Locale.ROOT);if(host.startsWith("www."))host=host.substring(4);String[] p=host.split("\\.");if(p.length<=2)return host;String sld=p[p.length-2];if(sld.length()<=3&&(sld.equals("co")||sld.equals("com")||sld.equals("net")||sld.equals("org")||sld.equals("gov")||sld.equals("edu")))return p[p.length-3]+"."+sld+"."+p[p.length-1];return sld+"."+p[p.length-1];}
+    private String siteLabel(String host){String b=baseDomain(host);int i=b.indexOf('.');return i>0?b.substring(0,i):b;}
+    private final HashSet<String> allowedSites=new HashSet<>();
+    private long lastBlockToast=0;
+    private int blockedCount=0;
+    private boolean isAllowedSite(String host){if(host==null)return false;String b=baseDomain(host);if(allowedSites.contains(b))return true;String l=siteLabel(host);for(String a:allowedSites){int i=a.indexOf('.');String al=i>0?a.substring(0,i):a;if(al.length()>=4&&(l.contains(al)||al.contains(l)&&l.length()>=4))return true;}return false;}
+    private void noteBlocked(){blockedCount++;long now=System.currentTimeMillis();if(now-lastBlockToast>2500){lastBlockToast=now;runOnUiThread(()->Toast.makeText(this,"🛡️ تم حظر صفحة منبثقة/إعلان ("+blockedCount+")",Toast.LENGTH_SHORT).show());}}
+    private static final String POPUP_KILLER_JS="(function(){try{if(window.__alPK)return;window.__alPK=1;var noop=function(){return null;};try{Object.defineProperty(window,'open',{value:noop,writable:false,configurable:false});}catch(e){window.open=noop;}"
+        +"var fix=function(){try{document.querySelectorAll('a[target]').forEach(function(a){a.removeAttribute('target');});"
+        +"var W=innerWidth,H=innerHeight;document.querySelectorAll('body *').forEach(function(el){var cs=getComputedStyle(el);if(cs.position!=='fixed'&&cs.position!=='absolute')return;var z=parseInt(cs.zIndex)||0;if(z<100)return;var r=el.getBoundingClientRect();if(r.width>=W*0.8&&r.height>=H*0.8&&!el.querySelector('video,iframe[src*=\"embed\"],input')){var op=parseFloat(cs.opacity);var bg=cs.backgroundColor;if(op<0.2||bg==='rgba(0, 0, 0, 0)'||bg==='transparent'){el.remove();}}});}catch(e){}};"
+        +"fix();setInterval(fix,1500);"
+        +"document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a'):null;if(a&&a.href&&a.host&&a.host!==location.host&&!/^(javascript|#)/.test(a.getAttribute('href')||'')){var t=a.host.split('.').slice(-2)[0],h=location.host.split('.').slice(-2)[0];if(t.indexOf(h)<0&&h.indexOf(t)<0){e.preventDefault();e.stopImmediatePropagation();}}},true);"
+        +"}catch(e){}})();";
+
     private String screen="home";
     private WebView entertainmentWeb;
     private FrameLayout webRoot;
@@ -125,7 +141,7 @@ public class MainActivity extends Activity {
     }
     private void saveSources(JSONArray a){prefs().edit().putString("ent_sources",a.toString()).apply();}
     private String hostOf(String url){try{String h=Uri.parse(url).getHost();return h==null?"":h.toLowerCase(Locale.ROOT);}catch(Exception e){return "";}}
-    private boolean isAdHost(String host){if(host==null)return false;host=host.toLowerCase(Locale.ROOT);for(String a:AD_HOSTS)if(host.equals(a)||host.endsWith("."+a))return true;return false;}
+    private boolean isAdHost(String host){if(host==null)return false;host=host.toLowerCase(Locale.ROOT);for(String a:AD_HOSTS)if(host.equals(a)||host.endsWith("."+a))return true;return isAdultHost(host);}
 
     private void showEntertainment(){
         destroyWeb();
@@ -241,18 +257,25 @@ public class MainActivity extends Activity {
         ws.setLoadWithOverviewMode(true);ws.setUseWideViewPort(true);
         ws.setBuiltInZoomControls(true);ws.setDisplayZoomControls(false);
         ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);
-        ws.setJavaScriptCanOpenWindowsAutomatically(false);ws.setSupportMultipleWindows(false);
+        ws.setJavaScriptCanOpenWindowsAutomatically(false);ws.setSupportMultipleWindows(true);
         ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         ws.setUserAgentString(ws.getUserAgentString().replace("; wv",""));
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(entertainmentWeb,true);
         final boolean adblock=prefs().getBoolean("ent_adblock",true);
+        allowedSites.clear();blockedCount=0;allowedSites.add(baseDomain(hostOf(url)));
+        String movedTo=sourceMovedTo.get(url);if(movedTo!=null)allowedSites.add(baseDomain(hostOf(movedTo)));
 
         entertainmentWeb.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView view,WebResourceRequest request){
                 Uri u=request.getUrl();String scheme=u.getScheme()==null?"":u.getScheme().toLowerCase(Locale.ROOT);
                 if("http".equals(scheme)||"https".equals(scheme)){
-                    if(adblock&&isAdHost(u.getHost()))return true;
+                    if(adblock&&isAdHost(u.getHost())){noteBlocked();return true;}
+                    if(adblock&&request.isForMainFrame()&&!isAllowedSite(u.getHost())){
+                        // تحويل بدون نقر من المستخدم = انتقال الموقع لعنوان جديد، نسمح به ونحفظه
+                        if(request.isRedirect()&&!request.hasGesture()&&!isAdultHost(u.getHost())&&view.getUrl()!=null&&isAllowedSite(hostOf(view.getUrl()))&&view.copyBackForwardList().getSize()<=1){allowedSites.add(baseDomain(u.getHost()));return false;}
+                        noteBlocked();return true;
+                    }
                     return false;
                 }
                 if("intent".equals(scheme)){
@@ -265,14 +288,17 @@ public class MainActivity extends Activity {
                 if(adblock&&isAdHost(request.getUrl().getHost()))return new WebResourceResponse("text/plain","utf-8",new ByteArrayInputStream(new byte[0]));
                 return null;
             }
-            @Override public void onPageStarted(WebView view,String u,android.graphics.Bitmap favicon){if(webProgress!=null)webProgress.setVisibility(View.VISIBLE);}
-            @Override public void onPageFinished(WebView view,String u){if(webProgress!=null)webProgress.setVisibility(View.GONE);}
+            @Override public void onPageStarted(WebView view,String u,android.graphics.Bitmap favicon){if(webProgress!=null)webProgress.setVisibility(View.VISIBLE);if(adblock)view.evaluateJavascript(POPUP_KILLER_JS,null);}
+            @Override public void onPageFinished(WebView view,String u){if(webProgress!=null)webProgress.setVisibility(View.GONE);if(adblock)view.evaluateJavascript(POPUP_KILLER_JS,null);}
             @Override public void onReceivedError(WebView view,WebResourceRequest request,WebResourceError error){
                 if(request.isForMainFrame())showWebError(name,url,String.valueOf(error.getDescription()));
             }
         });
         entertainmentWeb.setWebChromeClient(new WebChromeClient(){
-            @Override public void onProgressChanged(WebView view,int p){if(webProgress!=null){webProgress.setProgress(p);webProgress.setVisibility(p>=100?View.GONE:View.VISIBLE);}}
+            @Override public void onProgressChanged(WebView view,int p){if(webProgress!=null){webProgress.setProgress(p);webProgress.setVisibility(p>=100?View.GONE:View.VISIBLE);}if(adblock&&p>=30)view.evaluateJavascript(POPUP_KILLER_JS,null);}
+            @Override public boolean onCreateWindow(WebView view,boolean isDialog,boolean isUserGesture,android.os.Message resultMsg){noteBlocked();return false;}
+            @Override public boolean onJsAlert(WebView view,String u,String message,android.webkit.JsResult result){result.cancel();return true;}
+            @Override public boolean onJsConfirm(WebView view,String u,String message,android.webkit.JsResult result){result.cancel();return true;}
             @Override public void onReceivedTitle(WebView view,String title){if(webTitle!=null&&title!=null&&!title.startsWith("http"))webTitle.setText(title);}
             @Override public void onShowCustomView(View view,CustomViewCallback callback){
                 if(customView!=null){callback.onCustomViewHidden();return;}
