@@ -14,6 +14,12 @@ import android.provider.Settings;
 import android.text.InputType;
 import android.view.*;
 import android.widget.*;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.webkit.WebChromeClient;
+import android.webkit.CookieManager;
+import android.webkit.WebSettings;
+import android.webkit.SafeBrowsingResponse;
 import android.util.TypedValue;
 import android.app.usage.StorageStats;
 import android.app.usage.StorageStatsManager;
@@ -34,6 +40,15 @@ import java.io.*;
 import java.security.*;
 import java.text.*;
 import java.util.*;
+import javax.crypto.Cipher;
+import javax.crypto.KeyGenerator;
+import javax.crypto.SecretKey;
+import javax.crypto.spec.GCMParameterSpec;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import android.util.Base64;
 
 public class MainActivity extends Activity {
     private final int bg=Color.rgb(12,13,16), panel=Color.rgb(27,29,34), gold=Color.rgb(225,190,112), white=Color.WHITE, muted=Color.LTGRAY;
@@ -49,7 +64,83 @@ public class MainActivity extends Activity {
     private void heading(String s){TextView t=txt(s,18,gold,true);t.setPadding(0,dp(18),0,dp(8));page.addView(t);}
     private void info(String title,String body){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackgroundColor(panel);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);page.addView(c,lp);c.addView(txt(title,16,white,true));c.addView(txt(body,13,muted,false));}
     private void button(LinearLayout p,String label,Runnable action){TextView b=txt(label,16,white,true);b.setGravity(Gravity.CENTER);b.setBackgroundColor(panel);b.setPadding(dp(12),dp(15),dp(12),dp(15));b.setClickable(true);b.setFocusable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);p.addView(b,lp);b.setOnClickListener(v->action.run());}
-    private void showHome(){base("Alameeere Agent");page.addView(txt("ULTIMATE  •  مساعدك الذكي لإدارة الهاتف والمشاريع",13,gold,false));info("المرحلة الثانية","إدارة التطبيقات والملفات والأذونات والبطارية والإنترنت والمساعد المحلي وسجل الحماية.");button(page,"🧩 إدارة التطبيقات",this::showApps);button(page,"📁 إدارة الملفات",this::showFiles);button(page,"🔐 مراجعة الأذونات",this::showPermissions);button(page,"🔋 البطارية",this::showBattery);button(page,"📶 الإنترنت واستهلاك البيانات",this::showNetwork);button(page,"🤖 المساعد الذكي",this::showAssistant);button(page,"🛡️ سجل الحماية والعمليات",this::showAudit);info("ضوابط الأمان","لا يحذف التطبيق ملفات أو تطبيقات، ولا يغيّر إعدادًا حساسًا تلقائيًا. الإجراءات التي تتطلب صلاحية نظام تفتح صفحة Android الرسمية لتنفذها بنفسك.");}
+    private void showHome(){
+        base("Alameeere Agent Ultimate");
+        page.addView(txt("ULTIMATE  •  مساعدك الذكي لإدارة الهاتف والمشاريع",13,gold,false));
+        info("لوحة التحكم","اختر أحد الأقسام. الأيقونات مربعة ومرتبة في شبكة من عمودين.");
+        LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);page.addView(grid);
+        addTileRow(grid,"🧩\nإدارة التطبيقات",this::showApps,"🎬\nالترفيه",this::showEntertainment);
+        addTileRow(grid,"📁\nإدارة الملفات",this::showFiles,"🔐\nالأذونات",this::showPermissions);
+        addTileRow(grid,"🔋\nالبطارية",this::showBattery,"📶\nالشبكة والبيانات",this::showNetwork);
+        addTileRow(grid,"🤖\nالوكيل الذكي",this::showAssistant,"☁️\nالذكاء السحابي",this::showCloudSettings);
+        addTileRow(grid,"🛡️\nسجل الحماية",this::showAudit,"⚙️\nمعلومات التطبيق",()->infoDialog("Alameeere Agent Ultimate","إدارة الهاتف والمشاريع بواجهة عربية."));
+        info("ضوابط الأمان","لا يحذف التطبيق ملفات أو تطبيقات، ولا يغيّر إعدادًا حساسًا تلقائيًا. الإجراءات التي تتطلب صلاحية نظام تفتح صفحة Android الرسمية لتنفذها بنفسك.");
+    }
+    private void addTileRow(LinearLayout parent,String left,Runnable leftAction,String right,Runnable rightAction){
+        LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
+        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.bottomMargin=dp(10);parent.addView(row,rowLp);
+        row.addView(tile(left,leftAction),new LinearLayout.LayoutParams(0,dp(116),1));
+        View gap=new View(this);row.addView(gap,new LinearLayout.LayoutParams(dp(10),1));
+        row.addView(tile(right,rightAction),new LinearLayout.LayoutParams(0,dp(116),1));
+    }
+    private TextView tile(String label,Runnable action){
+        TextView v=txt(label,16,white,true);v.setGravity(Gravity.CENTER);v.setLineSpacing(dp(5),1f);v.setBackground(tileBackground());v.setClickable(true);v.setFocusable(true);v.setOnClickListener(view->action.run());return v;
+    }
+    private android.graphics.drawable.Drawable tileBackground(){
+        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(panel);d.setCornerRadius(dp(18));d.setStroke(dp(1),gold);return d;
+    }
+    private void infoDialog(String title,String body){new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("حسنًا",null).show();}
+
+    private static final String[][] ENTERTAINMENT_SOURCES={
+        {"AloyTV","https://aloytv.co/"},
+        {"شوف لايف","https://shooflive.watch/"},
+        {"سيما وبس","https://cimawbas.sbs/"},
+        {"شوف فري","https://shoffree.cc/"},
+        {"We Sima","https://wecima.bar/"},
+        {"MySeed","https://m.myseed.tv/"},
+        {"Akwam","https://akwams.org/"},
+        {"Hackers IQ Pro","https://wecima.bar/"}
+    };
+    private void showEntertainment(){
+        base("الترفيه");
+        info("مكتبة المصادر","كل مصادر الأفلام والمسلسلات مجمعة هنا داخل قسم واحد. اختر المصدر لفتحه داخل التطبيق.");
+        EditText search=new EditText(this);search.setSingleLine(true);search.setTextColor(white);search.setHintTextColor(muted);search.setHint("ابحث عن مصدر...");page.addView(search);
+        LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);page.addView(list);
+        Runnable render=()->{list.removeAllViews();String q=search.getText().toString().trim().toLowerCase(Locale.ROOT);int count=0;for(String[] source:ENTERTAINMENT_SOURCES){if(!source[0].toLowerCase(Locale.ROOT).contains(q))continue;count++;button(list,"🎞️  "+source[0],()->openEntertainmentSource(source[0],source[1]));}if(count==0)list.addView(txt("لا توجد مصادر مطابقة.",14,muted,false));};
+        search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});render.run();
+        info("ملاحظة التوافق","الملفات المرفوعة هي سكربتات Python مستقلة وبعضها يعتمد على Playwright أو curl أو خوادم API. لا يمكن تشغيلها مباشرة داخل APK كما هي؛ هذه النسخة تجمع المصادر في واجهة واحدة وتفتح مواقعها داخل التطبيق. استخراج الروابط والمشغل الموحد لكل مصدر يحتاج تحويلًا واختبارًا منفصلًا.");
+    }
+    private void openEntertainmentSource(String name,String url){
+        base(name);button(page,"↻ تحديث الصفحة",()->{if(entertainmentWeb!=null)entertainmentWeb.reload();});button(page,"فتح في المتصفح الخارجي",()->{try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));}catch(Exception e){toast("تعذر فتح الرابط.");}});
+        entertainmentWeb=new WebView(this);
+        entertainmentWeb.setLayoutParams(new LinearLayout.LayoutParams(-1,dp(620)));
+        WebSettings ws=entertainmentWeb.getSettings();
+        ws.setJavaScriptEnabled(true); ws.setDomStorageEnabled(true);
+        ws.setLoadsImagesAutomatically(true); ws.setAllowFileAccess(false);
+        ws.setAllowContentAccess(false); ws.setJavaScriptCanOpenWindowsAutomatically(false);
+        ws.setSupportMultipleWindows(false); ws.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if(Build.VERSION.SDK_INT>=26) ws.setSafeBrowsingEnabled(true);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(entertainmentWeb,false);
+        entertainmentWeb.setWebViewClient(new WebViewClient(){
+            @Override public boolean shouldOverrideUrlLoading(WebView view,String target){
+                try{Uri u=Uri.parse(target);String scheme=u.getScheme();
+                    if("https".equalsIgnoreCase(scheme)){return false;}
+                    if("http".equalsIgnoreCase(scheme)){toast("تم منع رابط غير مشفر لحماية الاتصال.");return true;}
+                    if("intent".equalsIgnoreCase(scheme)){return true;}
+                }catch(Exception ignored){}
+                return true;
+            }
+        });
+        entertainmentWeb.setWebChromeClient(new WebChromeClient());
+        page.addView(entertainmentWeb); entertainmentWeb.loadUrl(url);
+    }
+    private WebView entertainmentWeb;
+    @Override public void onBackPressed(){
+        if(entertainmentWeb!=null && entertainmentWeb.canGoBack()) { entertainmentWeb.goBack(); return; }
+        entertainmentWeb=null;
+        showHome();
+    }
 
     private List<PackageInfo> installed(){ArrayList<PackageInfo> out=new ArrayList<>();PackageManager pm=getPackageManager();try{out.addAll(pm.getInstalledPackages(PackageManager.GET_PERMISSIONS));}catch(Exception e){log("تعذر قراءة التطبيقات: "+e.getMessage());}Collections.sort(out,(a,b)->String.valueOf(pm.getApplicationLabel(a.applicationInfo)).compareToIgnoreCase(String.valueOf(pm.getApplicationLabel(b.applicationInfo))));return out;}
     private void showApps(){base("إدارة التطبيقات");List<PackageInfo> apps=installed();info("التطبيقات المثبتة", "عدد التطبيقات التي أتاح Android عرضها: "+apps.size()+"\nاختر تطبيقًا لعرض حجمه التقريبي وأذوناته وفتح صفحة إدارته.");EditText search=new EditText(this);search.setSingleLine(true);search.setHint("ابحث باسم التطبيق");search.setTextColor(white);search.setHintTextColor(muted);page.addView(search);LinearLayout list=new LinearLayout(this);list.setOrientation(1);page.addView(list);Runnable render=()->{list.removeAllViews();String q=search.getText().toString().toLowerCase(Locale.ROOT);int shown=0;for(PackageInfo pi:apps){String label=String.valueOf(getPackageManager().getApplicationLabel(pi.applicationInfo));if(!label.toLowerCase(Locale.ROOT).contains(q)&&!pi.packageName.toLowerCase(Locale.ROOT).contains(q))continue;shown++;String size="حجم ملف APK: "+formatBytes(new File(pi.applicationInfo.sourceDir).length());button(list,label+"\n"+pi.packageName+"\n"+size,()->appDetails(pi));}if(shown==0)list.addView(txt("لا توجد نتائج.",14,muted,false));};search.addTextChangedListener(new android.text.TextWatcher(){public void beforeTextChanged(CharSequence s,int st,int c,int a){}public void onTextChanged(CharSequence s,int st,int before,int count){render.run();}public void afterTextChanged(android.text.Editable e){}});render.run();button(page,"فتح إعدادات الوصول إلى بيانات الاستخدام",()->openSettings(Settings.ACTION_USAGE_ACCESS_SETTINGS,"إعدادات الوصول إلى بيانات الاستخدام"));}
@@ -71,8 +162,93 @@ public class MainActivity extends Activity {
     private void findDuplicates(ArrayList<FileRow> rows){base("فحص الملفات المكررة");info("طريقة الفحص","تتم مقارنة الملفات ذات الحجم نفسه باستخدام بصمة SHA‑256. الملفات التي لا يسمح مزود التخزين بقراءتها قد لا تدخل في المقارنة.");new Thread(()->{HashMap<String,ArrayList<String>> map=new HashMap<>();HashMap<Long,ArrayList<FileRow>> bySize=new HashMap<>();for(FileRow r:rows)if(r.size>0)bySize.computeIfAbsent(r.size,k->new ArrayList<>()).add(r);int done=0;for(ArrayList<FileRow> group:bySize.values()){if(group.size()<2)continue;for(FileRow r:group){try{Uri u=DocumentsContract.buildDocumentUriUsingTree(selectedTree,r.path);String hash=sha256(getContentResolver().openInputStream(u));if(hash!=null)map.computeIfAbsent(hash,k->new ArrayList<>()).add(r.name+" — "+formatBytes(r.size));}catch(Exception ignored){}if(++done>1500)break;}}ArrayList<String> dup=new ArrayList<>();for(ArrayList<String> g:map.values())if(g.size()>1)dup.add(String.join("\n",g));runOnUiThread(()->{if(isFinishing())return;if(dup.isEmpty())info("النتيجة","لم يتم العثور على ملفات مكررة يمكن إثبات تطابقها.");else{info("ملفات مكررة محتملة","عدد مجموعات التكرار: "+dup.size());for(String s:dup)info("مجموعة متطابقة",s);}info("الحماية","لم يُحذف أو يُنقل أي ملف.");});}).start();}
     private String sha256(InputStream in)throws Exception{if(in==null)return null;MessageDigest md=MessageDigest.getInstance("SHA-256");try(InputStream x=in){byte[] b=new byte[32768];int n;while((n=x.read(b))>0)md.update(b,0,n);}StringBuilder s=new StringBuilder();for(byte v:md.digest())s.append(String.format(Locale.US,"%02x",v));return s.toString();}
 
-    private void showAssistant(){base("المساعد الذكي المحلي");info("طريقة العمل","اكتب أمرًا بالعربية. سيحلل التطبيق الطلب ويعرض خطة أولية، ثم يطلب موافقتك قبل فتح الإعدادات أو الانتقال إلى أي إجراء. لا يوجد اتصال بنموذج سحابي في هذه النسخة.");EditText input=new EditText(this);input.setTextColor(white);input.setHintTextColor(muted);input.setHint("مثال: اعرض التطبيقات أو افحص الملفات الكبيرة");input.setMinLines(2);input.setGravity(Gravity.TOP|Gravity.RIGHT);page.addView(input);button(page,"تحليل الأمر وعرض الخطة",()->planCommand(input.getText().toString()));info("حدود المساعد","الفهم المحلي يعتمد على كلمات مفتاحية وأوامر محددة، وليس محادثة عامة أو نموذج ذكاء اصطناعي كامل. لن ينفذ حذفًا أو تعطيلًا أو تغييرًا حساسًا.");}
-    private void planCommand(String raw){String q=raw==null?"":raw.trim().toLowerCase(new Locale("ar"));if(q.isEmpty()){toast("اكتب الأمر أولًا.");return;}final String title,detail;final Runnable action;if(q.contains("تطبيق")||q.contains("البرامج")){title="عرض التطبيقات المثبتة";detail="1) قراءة قائمة التطبيقات.\n2) عرض أسماء التطبيقات وحجم APK التقريبي.\n3) فتح تفاصيل التطبيق عند اختيارك.";action=this::showApps;}else if(q.contains("ملف")||q.contains("مجلد")||q.contains("مكرر")||q.contains("كبير")){title="فحص الملفات";detail="1) طلب اختيار مجلد من منتقي Android.\n2) قراءة أسماء الملفات وأحجامها.\n3) ترتيب الملفات الكبيرة وإتاحة فحص التكرار.\nلن يتم حذف أي ملف.";action=this::showFiles;}else if(q.contains("اذن")||q.contains("أذن")||q.contains("صلاح")){title="مراجعة الأذونات";detail="فتح ملخص الأذونات ثم صفحات Android الرسمية لإدارتها يدويًا.";action=this::showPermissions;}else if(q.contains("بطاري")||q.contains("حرار")){title="فحص البطارية";detail="قراءة مستوى الشحن والحرارة والحالة والجهد، ثم إتاحة صفحة استهلاك البطارية.";action=this::showBattery;}else if(q.contains("انترنت")||q.contains("إنترنت")||q.contains("بيانات")||q.contains("شبك")){title="فحص الإنترنت";detail="عرض نوع الاتصال وعدادات نقل البيانات منذ آخر إقلاع، ثم إتاحة إعدادات الشبكة.";action=this::showNetwork;}else{title="طلب غير مدعوم بعد";detail="لم أتعرف على الأمر ضمن المهام المحلية المتاحة. جرّب طلبًا عن التطبيقات أو الملفات أو الأذونات أو البطارية أو الإنترنت.";action=()->showAssistant();}new AlertDialog.Builder(this).setTitle("خطة التنفيذ: "+title).setMessage(detail+"\n\nهل توافق على فتح القسم؟").setNegativeButton("إلغاء",(d,w)->log("إلغاء خطة: "+title)).setPositiveButton("موافقة",(d,w)->{log("موافقة المستخدم على: "+title);action.run();}).show();}
+    private EditText chatInput;
+    private LinearLayout chatMessages;
+    private final ArrayList<JSONObject> conversation=new ArrayList<>();
+    private void showAssistant(){
+        base("الوكيل الاصطناعي");
+        info("عقل الوكيل – المرحلة الثالثة","اكتب طلبك بالعربية. يقدّم التطبيق محادثة عبر NoTrack أو واجهة API سحابية تضبطها بنفسك، مع أدوات محلية محدودة لفتح أقسام الهاتف. لا ينفّذ أوامر النظام أو يدير GitHub وRender وCloudflare تلقائيًا في هذا الإصدار.");
+        button(page,"⚙️ إعداد الاتصال السحابي",this::showCloudSettings);
+        button(page,"🧠 إعداد KEMO AI – NoTrack",this::showNoTrackSettings);
+        chatMessages=new LinearLayout(this);chatMessages.setOrientation(1);page.addView(chatMessages);
+        if(conversation.isEmpty()) addChatBubble("الوكيل","مرحبًا! أستطيع مساعدتك في فهم طلبك، وفحص أقسام الهاتف المتاحة، والإجابة عبر النموذج السحابي بعد ضبط الاتصال. لن أنفذ إجراءً حساسًا دون موافقتك.",false);
+        else for(JSONObject m:conversation){String role=m.optString("role");if(!"system".equals(role))addChatBubble("assistant".equals(role)?"الوكيل":"أنت",m.optString("content"),"assistant".equals(role));}
+        chatInput=new EditText(this);chatInput.setTextColor(white);chatInput.setHintTextColor(muted);chatInput.setHint("اكتب ما تريد من الوكيل...");chatInput.setMinLines(2);chatInput.setGravity(Gravity.TOP|Gravity.RIGHT);page.addView(chatInput);
+        button(page,"إرسال الطلب",()->sendAssistantMessage());
+        button(page,"مسح المحادثة",()->new AlertDialog.Builder(this).setTitle("مسح المحادثة").setMessage("هل تريد مسح المحادثة الحالية؟").setNegativeButton("إلغاء",null).setPositiveButton("مسح",(d,w)->{conversation.clear();showAssistant();}).show());
+        heading("أمثلة للمهام المحلية");button(page,"عرض التطبيقات المثبتة",this::showApps);button(page,"فحص الملفات",this::showFiles);button(page,"مراجعة الأذونات",this::showPermissions);button(page,"تحليل البطارية",this::showBattery);button(page,"تحليل الشبكة",this::showNetwork);
+    }
+    private void addChatBubble(String who,String body,boolean assistant){info(who,body);}
+    private void sendAssistantMessage(){String text=chatInput.getText().toString().trim();if(text.isEmpty()){toast("اكتب طلبك أولًا.");return;}chatInput.setText("");conversation.add(message("user",text));addChatBubble("أنت",text,false);String local=localAnswer(text);if(local!=null){conversation.add(message("assistant",local));addChatBubble("الوكيل",local,true);log("رد محلي على طلب الوكيل");return;}if(getPreferences(MODE_PRIVATE).getBoolean("notrack_enabled",false)){addChatBubble("الوكيل","أتصل بخدمة KEMO AI – NoTrack…",true);requestNoTrackAnswer();}else if(getPreferences(MODE_PRIVATE).getBoolean("cloud_enabled",false)){addChatBubble("الوكيل","أحلل طلبك عبر الاتصال السحابي…",true);requestCloudAnswer();}else{String answer="لم أجد إجراءً محليًا مطابقًا لهذا الطلب. يمكنك تفعيل الذكاء السحابي من زر الإعدادات وإدخال عنوان الخدمة ومفتاح API الخاص بك. لا تضع المفتاح في المحادثة.";conversation.add(message("assistant",answer));addChatBubble("الوكيل",answer,true);}}
+    private JSONObject message(String role,String content){JSONObject o=new JSONObject();try{o.put("role",role);o.put("content",content);}catch(Exception ignored){}return o;}
+    private String localAnswer(String q){String x=q.toLowerCase(Locale.ROOT);if(x.contains("تطبيق")||x.contains("البرامج")){return "أستطيع فتح إدارة التطبيقات الآن. ستظهر قائمة التطبيقات ويمكنك مراجعة معلومات كل تطبيق. هل تريد فتح القسم؟";}if(x.contains("بطاري")||x.contains("حرار")){return "يمكنني عرض مستوى البطارية وحرارتها وحالتها من قسم البطارية. افتح قسم البطارية من أمثلة المهام المحلية أسفل المحادثة.";}if(x.contains("ملف")||x.contains("مجلد")){return "يمكنني فحص مجلد تختاره بنفسك عبر منتقي Android، وعرض الأحجام والتكرارات دون حذف أو تعديل أي ملف.";}if(x.contains("اذن")||x.contains("أذن")||x.contains("صلاح")){return "يمكنني عرض الأذونات المعلنة وفتح صفحات Android الرسمية لإدارتها يدويًا.";}if(x.contains("شبك")||x.contains("انترنت")||x.contains("إنترنت")||x.contains("بيانات")){return "يمكنني عرض نوع الاتصال وعدادات نقل البيانات المتاحة منذ إقلاع الهاتف.";}return null;}
+    private void showCloudSettings(){base("إعداد الذكاء السحابي");info("الخصوصية","الاتصال اختياري. أدخل عنوان API متوافقًا مع OpenAI واسم النموذج ومفتاحك. يحفظ التطبيق المفتاح مشفرًا باستخدام Android Keystore، ولا يرسله إلا إلى العنوان الذي تحدده.");EditText endpoint=field("عنوان API الكامل",getPreferences(MODE_PRIVATE).getString("cloud_endpoint","https://api.openai.com/v1/chat/completions"));EditText model=field("اسم النموذج",getPreferences(MODE_PRIVATE).getString("cloud_model","gpt-4o-mini"));EditText key=field("مفتاح API (اتركه فارغًا للإبقاء على المفتاح الحالي)","");key.setInputType(129);page.addView(key);button(page,"حفظ وتفعيل الاتصال",()->{String ep=endpoint.getText().toString().trim(),mo=model.getText().toString().trim(),k=key.getText().toString().trim();if(!ep.startsWith("https://")){toast("استخدم عنوان HTTPS آمنًا.");return;}if(mo.isEmpty()){toast("أدخل اسم النموذج.");return;}try{if(!k.isEmpty())saveSecret(k);getPreferences(MODE_PRIVATE).edit().putString("cloud_endpoint",ep).putString("cloud_model",mo).putBoolean("cloud_enabled",true).apply();log("تفعيل إعداد الذكاء السحابي");toast("تم حفظ الإعدادات. اختبر المحادثة الآن.");showAssistant();}catch(Exception e){toast("تعذر حفظ المفتاح بأمان: "+e.getMessage());}});button(page,"إيقاف الاتصال السحابي",()->{getPreferences(MODE_PRIVATE).edit().putBoolean("cloud_enabled",false).apply();log("إيقاف الذكاء السحابي");toast("تم إيقاف الاتصال السحابي.");});info("تنبيه","استخدام النموذج قد يترتب عليه استهلاك بيانات أو رسوم لدى مزود الخدمة. لا تشارك مفاتيحك مع أي شخص.");}
+
+    private void showNoTrackSettings(){
+        base("إعداد KEMO AI – NoTrack");
+        info("طريقة الاتصال","يستخدم هذا الخيار خدمة notrack.ai مباشرة عبر جلسة ويب وواجهة /api/dispatch، بنفس إعدادات السكربت المرفوع. لا يحتاج مفتاح API في السكربت الحالي. قد تتغير الخدمة أو تتطلب تسجيل الدخول في أي وقت.");
+        boolean enabled=getPreferences(MODE_PRIVATE).getBoolean("notrack_enabled",false);
+        info("حالة الاتصال",enabled?"KEMO AI – NoTrack مفعّل للمحادثات الجديدة.":"KEMO AI – NoTrack غير مفعّل.");
+        button(page,enabled?"إيقاف KEMO AI – NoTrack":"تفعيل KEMO AI – NoTrack",()->{getPreferences(MODE_PRIVATE).edit().putBoolean("notrack_enabled",!enabled).apply();log((!enabled?"تفعيل":"إيقاف")+" KEMO AI – NoTrack");showNoTrackSettings();});
+        button(page,"مسح جلسة NoTrack الحالية",()->{getPreferences(MODE_PRIVATE).edit().remove("notrack_chat_id").apply();toast("تم مسح معرّف الجلسة المحلية.");});
+        info("الخصوصية والحدود","عند الإرسال، يُرسل نص رسالتك إلى notrack.ai. لا ترسل كلمات مرور أو بيانات حساسة. لا يحتوي السكربت على محرك تنفيذ أو تحكم بالهاتف؛ هو عميل محادثة فقط. لا يتم إرسال ملفات مرفقة في هذه النسخة.");
+    }
+
+    private void requestNoTrackAnswer(){
+        final String prompt=conversation.get(conversation.size()-1).optString("content","");
+        new Thread(()->{
+            HttpURLConnection conn=null;
+            try{
+                CookieManager cookies=CookieManager.getInstance();
+                cookies.setAcceptCookie(true);
+                URL homeUrl=new URL("https://notrack.ai/");
+                HttpURLConnection home=(HttpURLConnection)homeUrl.openConnection();
+                home.setRequestMethod("GET");home.setConnectTimeout(20000);home.setReadTimeout(30000);
+                home.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36");
+                home.setRequestProperty("Accept-Language","ar-EG,ar;q=0.9,en-US;q=0.8,en;q=0.7");
+                int homeCode=home.getResponseCode();
+                InputStream homeStream=homeCode>=200&&homeCode<400?home.getInputStream():home.getErrorStream();
+                if(homeStream!=null)try(InputStream stream=homeStream){byte[] discard=new byte[2048];while(stream.read(discard)>0){}}
+                String cookie=home.getHeaderField("Set-Cookie");
+                if(cookie!=null)cookies.setCookie("https://notrack.ai",cookie);
+                String storedCookie=cookies.getCookie("https://notrack.ai");
+                home.disconnect();
+                JSONObject payload=new JSONObject();
+                payload.put("user_input",prompt);payload.put("mode","usual");payload.put("model","C");payload.put("persona","normal");payload.put("max_turns",6);
+                String savedChatId=getPreferences(MODE_PRIVATE).getString("notrack_chat_id",null);payload.put("chat_id",savedChatId==null?JSONObject.NULL:savedChatId);
+                payload.put("attachments",new JSONArray());payload.put("regenerate",false);payload.put("edit",false);payload.put("edit_mid",JSONObject.NULL);payload.put("via","typed");
+                conn=(HttpURLConnection)new URL("https://notrack.ai/api/dispatch").openConnection();
+                conn.setRequestMethod("POST");conn.setConnectTimeout(20000);conn.setReadTimeout(90000);conn.setDoOutput(true);
+                conn.setRequestProperty("User-Agent","Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/139.0.0.0 Mobile Safari/537.36");
+                conn.setRequestProperty("Accept","text/event-stream, application/json");conn.setRequestProperty("Accept-Language","ar-EG,ar;q=0.9,en-US;q=0.8,en;q=0.7");
+                conn.setRequestProperty("Origin","https://notrack.ai");conn.setRequestProperty("Referer","https://notrack.ai/chat");conn.setRequestProperty("Content-Type","application/json");
+                conn.setRequestProperty("X-App-Key","sv_x9k2m7p4q8n3r6t1w5y0z");conn.setRequestProperty("X-App-Sig","0de08ec6cd0526dcc699041ed8e6dfb3");conn.setRequestProperty("X-App-Chk","cebe2159");conn.setRequestProperty("X-Device-ID","3b29c9ef4e872d8a");conn.setRequestProperty("X-Device-Name","Samsung SM-S901B");
+                if(storedCookie!=null&&!storedCookie.isEmpty())conn.setRequestProperty("Cookie",storedCookie);
+                try(OutputStream os=conn.getOutputStream()){os.write(payload.toString().getBytes("UTF-8"));}
+                int code=conn.getResponseCode();InputStream stream=code>=200&&code<300?conn.getInputStream():conn.getErrorStream();
+                ByteArrayOutputStream out=new ByteArrayOutputStream();if(stream!=null)try(InputStream in=stream){byte[] b=new byte[4096];int n;while((n=in.read(b))!=-1)out.write(b,0,n);}
+                String raw=new String(out.toByteArray(),"UTF-8");
+                if(code==401||code==403)throw new Exception("رفض الموقع الجلسة أو يتطلب تسجيل الدخول (HTTP "+code+").");
+                if(code<200||code>=300)throw new Exception("خطأ الخدمة HTTP "+code+": "+raw.substring(0,Math.min(700,raw.length())));
+                String answer=null,newChatId=null;boolean sawSse=false;
+                for(String line:raw.split("\r?\n")){
+                    line=line.trim();if(!line.startsWith("data:"))continue;sawSse=true;String data=line.substring(5).trim();if(data.isEmpty()||"[DONE]".equals(data))continue;
+                    try{JSONObject event=new JSONObject(data);String type=event.optString("type");if("chat_meta".equals(type)){String id=event.optString("chat_id","");if(!id.isEmpty())newChatId=id;}else if("message".equals(type)){String content=event.optString("content","");if(!content.trim().isEmpty())answer=content.trim();}}catch(Exception ignored){}
+                }
+                if(!sawSse){try{JSONObject obj=new JSONObject(raw);newChatId=obj.optString("chat_id",obj.optString("id",null));String[] keys={"answer","response","reply","message","content","text","output"};for(String k:keys){String v=obj.optString(k,"");if(!v.isEmpty()){answer=v;break;}}}catch(Exception ignored){}}
+                if(newChatId!=null&&!newChatId.isEmpty())getPreferences(MODE_PRIVATE).edit().putString("notrack_chat_id",newChatId).apply();
+                if(answer==null||answer.isEmpty())throw new Exception("لم يصل رد نهائي من NoTrack. قد تكون صيغة الخدمة تغيرت.");
+                final String result=answer;runOnUiThread(()->{conversation.add(message("assistant",result));if(chatMessages!=null)addChatBubble("KEMO AI – NoTrack",result,true);log("استلام رد من KEMO AI – NoTrack");});
+            }catch(Exception e){String err="تعذر الاتصال بـ NoTrack: "+e.getMessage();runOnUiThread(()->{conversation.add(message("assistant",err));if(chatMessages!=null)addChatBubble("الوكيل",err,true);log("فشل اتصال NoTrack: "+e.getMessage());});}
+            finally{if(conn!=null)conn.disconnect();}
+        }).start();
+    }
+
+    private EditText field(String hint,String value){EditText e=new EditText(this);e.setTextColor(white);e.setHintTextColor(muted);e.setHint(hint);e.setText(value);e.setSingleLine(true);page.addView(e);return e;}
+    private SecretKey getSecretKey()throws Exception{java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");ks.load(null);if(ks.containsAlias("alameeere_cloud_key"))return (SecretKey)ks.getKey("alameeere_cloud_key",null);KeyGenerator kg=KeyGenerator.getInstance("AES","AndroidKeyStore");android.security.keystore.KeyGenParameterSpec spec=new android.security.keystore.KeyGenParameterSpec.Builder("alameeere_cloud_key",android.security.keystore.KeyProperties.PURPOSE_ENCRYPT|android.security.keystore.KeyProperties.PURPOSE_DECRYPT).setBlockModes(android.security.keystore.KeyProperties.BLOCK_MODE_GCM).setEncryptionPaddings(android.security.keystore.KeyProperties.ENCRYPTION_PADDING_NONE).build();kg.init(spec);return kg.generateKey();}
+    private void saveSecret(String value)throws Exception{Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.ENCRYPT_MODE,getSecretKey());byte[] iv=c.getIV(),enc=c.doFinal(value.getBytes("UTF-8"));getPreferences(MODE_PRIVATE).edit().putString("cloud_key_iv",Base64.encodeToString(iv,Base64.NO_WRAP)).putString("cloud_key_enc",Base64.encodeToString(enc,Base64.NO_WRAP)).apply();}
+    private String readSecret()throws Exception{String ivs=getPreferences(MODE_PRIVATE).getString("cloud_key_iv",null),es=getPreferences(MODE_PRIVATE).getString("cloud_key_enc",null);if(ivs==null||es==null)return null;Cipher c=Cipher.getInstance("AES/GCM/NoPadding");c.init(Cipher.DECRYPT_MODE,getSecretKey(),new GCMParameterSpec(128,Base64.decode(ivs,Base64.NO_WRAP)));return new String(c.doFinal(Base64.decode(es,Base64.NO_WRAP)),"UTF-8");}
+    private void requestCloudAnswer(){new Thread(()->{HttpURLConnection conn=null;try{String endpoint=getPreferences(MODE_PRIVATE).getString("cloud_endpoint","");String model=getPreferences(MODE_PRIVATE).getString("cloud_model","gpt-4o-mini");String key=readSecret();if(key==null||key.isEmpty())throw new Exception("لم يتم حفظ مفتاح API. افتح إعدادات الذكاء السحابي.");JSONObject body=new JSONObject();body.put("model",model);JSONArray msgs=new JSONArray();msgs.put(message("system","أنت وكيل مساعد عربي لتطبيق Alameeere Agent Ultimate. أجب بالعربية بوضوح. لا تدّع تنفيذ أي إجراء على الهاتف. قبل أي إجراء حساس اطلب موافقة المستخدم. لا تطلب كلمات مرور أو مفاتيح سرية."));for(JSONObject m:conversation)msgs.put(m);body.put("messages",msgs);conn=(HttpURLConnection)new URL(endpoint).openConnection();conn.setRequestMethod("POST");conn.setConnectTimeout(20000);conn.setReadTimeout(30000);conn.setDoOutput(true);conn.setRequestProperty("Content-Type","application/json; charset=utf-8");conn.setRequestProperty("Authorization","Bearer "+key);try(OutputStream os=conn.getOutputStream()){os.write(body.toString().getBytes("UTF-8"));}int code=conn.getResponseCode();InputStream is=code>=200&&code<300?conn.getInputStream():conn.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=is.read(buf))>0)out.write(buf,0,n);JSONObject response=new JSONObject(new String(out.toByteArray(),"UTF-8"));if(code<200||code>=300)throw new Exception("خطأ الخدمة HTTP "+code+": "+response.optString("error",response.toString()));String answer=response.getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content","لم يصل رد نصي.");runOnUiThread(()->{conversation.add(message("assistant",answer));if(chatMessages!=null)addChatBubble("الوكيل",answer,true);log("استلام رد من الذكاء السحابي");});}catch(Exception e){String err="تعذر الاتصال بالنموذج: "+e.getMessage();runOnUiThread(()->{conversation.add(message("assistant",err));if(chatMessages!=null)addChatBubble("الوكيل",err,true);});}finally{if(conn!=null)conn.disconnect();}}).start();}
 
     private void showAudit(){base("سجل الحماية والعمليات");info("سجل الجلسة الحالية",audit.isEmpty()?"لا توجد عمليات مسجلة بعد.":String.join("\n\n",audit));info("سياسة الحماية","• لا حذف تلقائي للتطبيقات أو الملفات.\n• لا تعطيل للتطبيقات.\n• لا تغيير لإعداد حساس من الخلفية.\n• فتح صفحات النظام يتم بعد موافقتك.\n• سجل العمليات محفوظ محليًا داخل التطبيق حتى تمسحه يدويًا.");button(page,"مسح سجل الجلسة",()->new AlertDialog.Builder(this).setTitle("مسح السجل").setMessage("هل تريد مسح سجل هذه الجلسة؟").setNegativeButton("إلغاء",null).setPositiveButton("مسح",(d,w)->{audit.clear();getPreferences(MODE_PRIVATE).edit().remove("audit").apply();showAudit();}).show());}
     private void openSettings(String action,String label){try{Intent i=new Intent(action);if(i.resolveActivity(getPackageManager())==null)throw new Exception("صفحة الإعداد غير متاحة على هذا الجهاز.");new AlertDialog.Builder(this).setTitle("موافقة مطلوبة").setMessage("سيتم فتح إعداد Android: "+label+"\nلن يغيّر التطبيق الإعداد بنفسه. هل تريد المتابعة؟").setNegativeButton("إلغاء",(d,w)->log("إلغاء فتح: "+label)).setPositiveButton("فتح",(d,w)->{log("فتح إعداد النظام: "+label);startActivity(i);}).show();}catch(Exception e){toast(e.getMessage());}}
