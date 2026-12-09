@@ -346,6 +346,7 @@ public class MainActivity extends Activity {
         webRoot.addView(box,new FrameLayout.LayoutParams(-1,-1));
     }
     private void destroyWeb(){
+        stopMic();
         exitFullscreenVideo();
         if(entertainmentWeb!=null){
             try{ViewGroup p=(ViewGroup)entertainmentWeb.getParent();if(p!=null)p.removeView(entertainmentWeb);entertainmentWeb.stopLoading();entertainmentWeb.loadUrl("about:blank");entertainmentWeb.destroy();}catch(Exception ignored){}
@@ -353,7 +354,7 @@ public class MainActivity extends Activity {
         }
         webRoot=null;webProgress=null;webTitle=null;
     }
-    @Override protected void onPause(){super.onPause();if(entertainmentWeb!=null)entertainmentWeb.onPause();}
+    @Override protected void onPause(){super.onPause();stopMic();if(entertainmentWeb!=null)entertainmentWeb.onPause();}
     @Override protected void onResume(){super.onResume();if(entertainmentWeb!=null)entertainmentWeb.onResume();}
     @Override protected void onDestroy(){destroyWeb();super.onDestroy();}
     @Override public void onBackPressed(){
@@ -378,7 +379,7 @@ public class MainActivity extends Activity {
     private void showNetwork(){base("الإنترنت واستهلاك البيانات");ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);Network nw=cm==null?null:cm.getActiveNetwork();NetworkCapabilities nc=nw==null?null:cm.getNetworkCapabilities(nw);String type="غير متصل";if(nc!=null){if(nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))type="Wi‑Fi";else if(nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))type="بيانات الهاتف";else if(nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))type="Ethernet";else if(nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN))type="VPN";}info("الشبكة الحالية",type+"\nالاتصال بالإنترنت: "+(nc!=null&&nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)?"متاح بحسب النظام":"غير مؤكد/غير متاح"));long rx=TrafficStats.getTotalRxBytes(),tx=TrafficStats.getTotalTxBytes(),mrx=TrafficStats.getMobileRxBytes(),mtx=TrafficStats.getMobileTxBytes();info("حركة البيانات منذ إعادة تشغيل الهاتف","إجمالي التنزيل: "+formatBytes(rx)+"\nإجمالي الرفع: "+formatBytes(tx)+"\nبيانات الهاتف تنزيل: "+formatBytes(mrx)+"\nبيانات الهاتف رفع: "+formatBytes(mtx)+"\nهذه عدادات تقريبية منذ الإقلاع وليست بديلاً عن دورة الفوترة لدى شركة الاتصالات.");button(page,"إعدادات الشبكة والإنترنت",()->openSettings(Settings.ACTION_NETWORK_OPERATOR_SETTINGS,"الشبكة"));button(page,"استخدام البيانات",()->openSettings(Settings.ACTION_DATA_USAGE_SETTINGS,"استخدام البيانات"));button(page,"إعدادات Wi‑Fi",()->openSettings(Settings.ACTION_WIFI_SETTINGS,"Wi‑Fi"));button(page,"إعدادات VPN",()->openSettings("android.settings.VPN_SETTINGS","VPN"));}
 
     private void showFiles(){base("إدارة الملفات");info("اختيار مجلد","اختر مجلدًا من منتقي Android. سيقرأ التطبيق أسماء الملفات وأحجامها وتواريخها داخل المجلد الذي تختاره فقط. لن يحذف أو ينقل أي ملف.");button(page,"اختيار مجلد للفحص",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_TREE);});if(selectedTree!=null){info("المجلد المحدد",selectedTree.toString());button(page,"إعادة فحص الملفات",()->scanTree());}}
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==PICK_TREE&&resultCode==RESULT_OK&&data!=null){selectedTree=data.getData();int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);try{getContentResolver().takePersistableUriPermission(selectedTree,flags);}catch(Exception ignored){}log("اختيار مجلد للفحص");scanTree();}}
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==PICK_CHAT_FILE){if(resultCode==RESULT_OK&&data!=null)handlePickedFiles(data);return;}if(requestCode==REQ_SPEECH_INTENT){if(resultCode==RESULT_OK&&data!=null){ArrayList<String> r=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);if(r!=null&&!r.isEmpty()&&chatInput!=null){String cur=chatInput.getText().toString().trim();chatInput.setText(cur.isEmpty()?r.get(0):cur++r.get(0));chatInput.setSelection(chatInput.getText().length());}}return;}if(requestCode==PICK_TREE&&resultCode==RESULT_OK&&data!=null){selectedTree=data.getData();int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);try{getContentResolver().takePersistableUriPermission(selectedTree,flags);}catch(Exception ignored){}log("اختيار مجلد للفحص");scanTree();}}
     private static class FileRow{String name,path,mime;long size,modified;}
     private void scanTree(){if(selectedTree==null)return;base("نتائج فحص الملفات");ArrayList<FileRow> rows=new ArrayList<>();try{Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(selectedTree,DocumentsContract.getTreeDocumentId(selectedTree));scanChildren(children,rows,0);}catch(Exception e){info("تعذر الفحص",e.getMessage()==null?"تعذر الوصول إلى المجلد.":e.getMessage());return;}Collections.sort(rows,(a,b)->Long.compare(b.size,a.size));long total=0;for(FileRow r:rows)total+=r.size;info("ملخص الملفات","عدد الملفات: "+rows.size()+"\nالحجم الإجمالي المعروف: "+formatBytes(total)+"\nالملفات الكبيرة (أكبر من 100 MB): "+rows.stream().filter(x->x.size>=100L*1024*1024).count());heading("أكبر الملفات");int limit=Math.min(80,rows.size());for(int i=0;i<limit;i++){FileRow r=rows.get(i);button(page,r.name+"\n"+formatBytes(r.size)+" • "+r.mime,()->fileInfo(r));}if(rows.size()>80)info("تنبيه","تم عرض أكبر 80 ملفًا فقط لتجنب بطء الواجهة.");button(page,"فحص الملفات المكررة (بصمة SHA-256)",()->findDuplicates(rows));}
     private void scanChildren(Uri children,ArrayList<FileRow> out,int depth){if(depth>12||out.size()>5000)return;String[] proj={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED};try(Cursor c=getContentResolver().query(children,proj,null,null,null)){if(c==null)return;while(c.moveToNext()&&out.size()<5000){String id=c.getString(0),name=c.getString(1),mime=c.getString(2);if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){Uri sub=DocumentsContract.buildChildDocumentsUriUsingTree(selectedTree,id);scanChildren(sub,out,depth+1);}else{FileRow r=new FileRow();r.name=name==null?"بدون اسم":name;r.path=id;r.mime=mime==null?"نوع غير معروف":mime;r.size=c.isNull(3)?0:c.getLong(3);r.modified=c.isNull(4)?0:c.getLong(4);out.add(r);}}}catch(Exception e){Log.w("AgentFiles","scan",e);}}
@@ -428,7 +429,7 @@ public class MainActivity extends Activity {
         TextView s=txt(aiReady()?"● متصل عبر "+providerName()+" • "+prefs().getString("cloud_model",""):"○ غير مُعد — اضغط ⚙ للإعداد",11,aiReady()?Color.rgb(120,210,140):muted,false);s.setPadding(0,0,0,0);titles.addView(s);
         bar.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
         bar.addView(barButton("⚙",this::showCloudSettings));
-        bar.addView(barButton("🗑",()->new AlertDialog.Builder(this).setTitle("مسح المحادثة").setMessage("هل تريد مسح المحادثة الحالية؟").setNegativeButton("إلغاء",null).setPositiveButton("مسح",(d,w)->{conversation.clear();saveConversation();showAssistant();}).show()));
+        bar.addView(barButton("🗑",()->new AlertDialog.Builder(this).setTitle("مسح المحادثة").setMessage("هل تريد مسح المحادثة الحالية؟").setNegativeButton("إلغاء",null).setPositiveButton("مسح",(d,w)->{conversation.clear();saveConversation();deleteChatImages();showAssistant();}).show()));
         root.addView(bar,new LinearLayout.LayoutParams(-1,-2));
 
         chatScroll=new ScrollView(this);chatScroll.setFillViewport(true);
@@ -442,7 +443,15 @@ public class MainActivity extends Activity {
         for(String[] q:quick){TextView c=txt(q[0],13,white,false);c.setPadding(dp(12),dp(6),dp(12),dp(6));c.setBackground(roundBg(panel,dp(16),gold));c.setOnClickListener(v->{chatInput.setText(q[1]);sendAssistantMessage();});LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.setMarginEnd(dp(6));chips.addView(c,lp);}
         chipsScroll.addView(chips);root.addView(chipsScroll,new LinearLayout.LayoutParams(-1,-2));
 
+        attachStrip=new LinearLayout(this);attachStrip.setOrientation(0);attachStrip.setPadding(dp(8),dp(4),dp(8),dp(4));attachStrip.setBackgroundColor(panel);
+        attachScroll=new HorizontalScrollView(this);attachScroll.setHorizontalScrollBarEnabled(false);attachScroll.addView(attachStrip);
+        root.addView(attachScroll,new LinearLayout.LayoutParams(-1,-2));
         LinearLayout inputBar=new LinearLayout(this);inputBar.setOrientation(0);inputBar.setGravity(Gravity.BOTTOM);inputBar.setPadding(dp(8),dp(6),dp(8),dp(10));inputBar.setBackgroundColor(panel);
+        TextView attach=roundIcon("📎");attach.setOnClickListener(v->pickChatFiles());
+        LinearLayout.LayoutParams al=new LinearLayout.LayoutParams(dp(44),dp(44));al.setMarginEnd(dp(4));inputBar.addView(attach,al);
+        micButton=roundIcon("🎤");micButton.setOnClickListener(v->toggleMic());
+        micButton.setOnLongClickListener(v->{String l="ar".equals(prefs().getString("mic_lang","ar"))?"en":"ar";prefs().edit().putString("mic_lang",l).apply();toast("لغة المايك: "+("ar".equals(l)?"العربية":"English"));return true;});
+        LinearLayout.LayoutParams ml=new LinearLayout.LayoutParams(dp(44),dp(44));ml.setMarginEnd(dp(6));inputBar.addView(micButton,ml);
         chatInput=new EditText(this);chatInput.setTextColor(white);chatInput.setHintTextColor(muted);chatInput.setHint("اكتب رسالتك...");chatInput.setMaxLines(5);chatInput.setGravity(Gravity.CENTER_VERTICAL|Gravity.START);
         chatInput.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_MULTI_LINE|InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         inputBar.addView(chatInput,new LinearLayout.LayoutParams(0,-2,1));
@@ -450,10 +459,11 @@ public class MainActivity extends Activity {
         LinearLayout.LayoutParams sl=new LinearLayout.LayoutParams(-2,-2);sl.setMarginStart(dp(6));inputBar.addView(send,sl);
         root.addView(inputBar,new LinearLayout.LayoutParams(-1,-2));
         setContentView(root);
+        renderAttachStrip();
 
         if(conversation.isEmpty()){
             addChatBubble(aiReady()?"مرحبًا! أنا وكيلك الذكي. اسألني أي شيء، أو اطلب مني مساعدتك في هاتفك (البطارية، الشبكة، التطبيقات، الملفات) وسأفتح لك القسم المناسب.":"مرحبًا! لتفعيل الذكاء الاصطناعي الكامل أحتاج مفتاح API من مزود مثل Google Gemini أو Groq (كلاهما يقدم استخدامًا مجانيًا محدودًا).\n[[open:settings]]",true,false);
-        }else{for(JSONObject m:conversation){String role=m.optString("role");if("user".equals(role)||"assistant".equals(role))addChatBubble(m.optString("content"),"assistant".equals(role),false);}}
+        }else{for(JSONObject m:conversation){String role=m.optString("role");if("user".equals(role))addChatBubble(m.optString("display",m.optString("content")),false,false,m.optJSONArray("images"));else if("assistant".equals(role))addChatBubble(m.optString("content"),true,false);}}
         if(chatBusy)showTyping();
         scrollChatToBottom();
     }
@@ -461,7 +471,8 @@ public class MainActivity extends Activity {
     private void scrollChatToBottom(){if(chatScroll!=null)chatScroll.post(()->chatScroll.fullScroll(View.FOCUS_DOWN));}
 
     private static final java.util.regex.Pattern ACTION_TAG=java.util.regex.Pattern.compile("\\[\\[\\s*(open|retry)\\s*:?\\s*([a-z_]*)\\s*\\]\\]");
-    private void addChatBubble(String body,boolean assistant,boolean isError){
+    private void addChatBubble(String body,boolean assistant,boolean isError){addChatBubble(body,assistant,isError,null);}
+    private void addChatBubble(String body,boolean assistant,boolean isError,JSONArray images){
         if(chatMessages==null||!"chat".equals(screen))return;
         ArrayList<String[]> actions=new ArrayList<>();
         String clean=body==null?"":body;
@@ -476,7 +487,16 @@ public class MainActivity extends Activity {
         t.setPadding(dp(14),dp(10),dp(14),dp(10));
         t.setMaxWidth((int)(getResources().getDisplayMetrics().widthPixels*0.82));
         t.setBackground(roundBg(isError?Color.rgb(70,30,30):(assistant?panel:gold),dp(16),isError?Color.rgb(200,90,90):(assistant?Color.rgb(60,62,70):gold)));
-        wrap.addView(t,new LinearLayout.LayoutParams(-2,-2));
+        if(images!=null&&images.length()>0){
+            LinearLayout row=new LinearLayout(this);row.setOrientation(0);
+            for(int i=0;i<images.length()&&i<4;i++){
+                try{android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inSampleSize=4;android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeFile(images.getString(i),o);if(bm==null)continue;
+                    ImageView iv=new ImageView(this);iv.setImageBitmap(bm);iv.setScaleType(ImageView.ScaleType.CENTER_CROP);iv.setClipToOutline(true);iv.setBackground(roundBg(panel,dp(12),gold));
+                    LinearLayout.LayoutParams il=new LinearLayout.LayoutParams(dp(92),dp(92));il.setMarginStart(dp(4));il.bottomMargin=dp(4);row.addView(iv,il);}catch(Exception ignored){}
+            }
+            if(row.getChildCount()>0)wrap.addView(row,new LinearLayout.LayoutParams(-2,-2));
+        }
+        if(!clean.isEmpty())wrap.addView(t,new LinearLayout.LayoutParams(-2,-2));
         for(String[] a:actions){
             String label;Runnable r;
             if("retry".equals(a[0])){label="↻ إعادة المحاولة";r=this::retryLast;}
@@ -529,7 +549,11 @@ public class MainActivity extends Activity {
     private void sendAssistantMessage(){
         if(chatInput==null)return;
         if(chatBusy){toast("انتظر حتى ينتهي الرد الحالي.");return;}
-        String text=chatInput.getText().toString().trim();if(text.isEmpty()){toast("اكتب رسالتك أولًا.");return;}
+        if(micListening)stopMic();
+        String text=chatInput.getText().toString().trim();
+        if(attachBusy>0){toast("انتظر حتى تجهز الملفات المرفقة.");return;}
+        if(!pendingAttachments.isEmpty()){sendWithAttachments(text);return;}
+        if(text.isEmpty()){toast("اكتب رسالتك أولًا.");return;}
         chatInput.setText("");
         if(FIX_INTENT.matcher(text).find()&&NET_DEVICE.matcher(text).find()){agentDiagnose(text,null);return;}
         if(text.contains("رتّب ملفات التنزيلات")||text.contains("رتب ملفات التنزيلات")){addChatBubble(text,false,false);String a="🗂️ سأنقل ملفات مجلد Download إلى مجلدات حسب النوع (صور، فيديو، مستندات…) بعد موافقتك.\n[[open:organize]]";conversation.add(message("user",text));conversation.add(message("assistant",a));saveConversation();addChatBubble(a,true,false);confirmOrganize();return;}
@@ -616,13 +640,27 @@ public class MainActivity extends Activity {
         final JSONArray msgs=new JSONArray();
         msgs.put(message("system",systemPrompt()));
         int start=Math.max(0,conversation.size()-20);
-        for(int i=start;i<conversation.size();i++){JSONObject m=conversation.get(i);String r=m.optString("role");if("user".equals(r)||"assistant".equals(r))msgs.put(message(r,m.optString("content")));}
+        int imgBudget=6;boolean hasImages=false;
+        for(int i=conversation.size()-1;i>=start;i--){JSONObject m=conversation.get(i);JSONArray im=m.optJSONArray("images");if(im!=null&&im.length()>0&&imgBudget>0){hasImages=true;imgBudget-=im.length();}}
+        imgBudget=6;
+        ArrayList<JSONObject> tmp=new ArrayList<>();
+        for(int i=conversation.size()-1;i>=start;i--){JSONObject m=conversation.get(i);String r=m.optString("role");if(!"user".equals(r)&&!"assistant".equals(r))continue;
+            JSONArray im=m.optJSONArray("images");
+            if("user".equals(r)&&im!=null&&im.length()>0&&imgBudget>0){
+                try{JSONArray parts=new JSONArray();JSONObject tp=new JSONObject();tp.put("type","text");tp.put("text",m.optString("content"));parts.put(tp);
+                    for(int k=0;k<im.length()&&imgBudget>0;k++){String b64=fileToBase64(im.getString(k));if(b64==null)continue;JSONObject ip=new JSONObject();ip.put("type","image_url");JSONObject u=new JSONObject();u.put("url","data:image/jpeg;base64,"+b64);ip.put("image_url",u);parts.put(ip);imgBudget--;}
+                    JSONObject o=new JSONObject();o.put("role","user");o.put("content",parts);tmp.add(0,o);}catch(Exception e){tmp.add(0,message(r,m.optString("content")));}
+            }else tmp.add(0,message(r,m.optString("content")));}
+        for(JSONObject o:tmp)msgs.put(o);
+        final boolean withImages=hasImages;
+        final String useModel=withImages?visionModelFor(model):model;
         new Thread(()->{
             String answer=null,error=null;
             try{
                 String key=readSecret();if(key==null||key.isEmpty())throw new Exception("لم يتم حفظ مفتاح API. افتح الإعدادات.");
-                try{answer=callChat(endpoint,model,key,msgs,0);}
-                catch(Exception first){String m=String.valueOf(first.getMessage());if(m.contains("HTTP 429")||m.contains("HTTP 5")||first instanceof java.net.SocketTimeoutException){Thread.sleep(2500);answer=callChat(endpoint,model,key,msgs,0);}else throw first;}
+                if(withImages&&endpoint.contains("deepseek.com"))throw new Exception("مزود DeepSeek لا يدعم قراءة الصور. اختر Google Gemini أو OpenAI أو OpenRouter من الإعدادات لتحليل الصور.");
+                try{answer=callChat(endpoint,useModel,key,msgs,0);}
+                catch(Exception first){String m=String.valueOf(first.getMessage());if(m.contains("HTTP 429")||m.contains("HTTP 5")||first instanceof java.net.SocketTimeoutException){Thread.sleep(2500);answer=callChat(endpoint,useModel,key,msgs,0);}else if(withImages&&(m.contains("HTTP 400")||m.contains("HTTP 404")||m.contains("HTTP 413")))throw new Exception(m+"\n\nقد لا يدعم النموذج الحالي ("+useModel+") الصور أو أن الملف كبير. جرّب Google Gemini بنموذج gemini-2.5-flash.");else throw first;}
             }catch(java.net.UnknownHostException e){error="لا يوجد اتصال بالإنترنت أو أن عنوان المزود غير صحيح.";}
             catch(java.net.SocketTimeoutException e){error="انتهت مهلة الانتظار. تحقق من الإنترنت وأعد المحاولة.";}
             catch(Exception e){error=e.getMessage()==null?"خطأ غير معروف.":e.getMessage();}
@@ -634,6 +672,167 @@ public class MainActivity extends Activity {
             });
         }).start();
     }
+
+
+    // ======================= مرفقات المحادثة والمايك =======================
+    private static final int PICK_CHAT_FILE=702, REQ_SPEECH_INTENT=703, REQ_MIC=704;
+    private static class ChatAttachment{String name="ملف",mime="";long size;String text;ArrayList<String> images=new ArrayList<>();String note;}
+    private final ArrayList<ChatAttachment> pendingAttachments=new ArrayList<>();
+    private int attachBusy=0;
+    private LinearLayout attachStrip;private HorizontalScrollView attachScroll;
+    private TextView micButton;private android.speech.SpeechRecognizer recognizer;private boolean micListening=false;private String micPrefix="";
+
+    private TextView roundIcon(String label){TextView b=txt(label,19,white,false);b.setGravity(Gravity.CENTER);b.setPadding(0,0,0,0);b.setBackground(roundBg(bg,dp(22),gold));return b;}
+    private File chatImageDir(){File d=new File(getFilesDir(),"chat_att");if(!d.exists())d.mkdirs();return d;}
+    private void deleteChatImages(){File[] fs=chatImageDir().listFiles();if(fs!=null)for(File f:fs)f.delete();}
+    private String fileToBase64(String path){try{File f=new File(path);if(!f.exists())return null;byte[] b=new byte[(int)f.length()];try(DataInputStream in=new DataInputStream(new FileInputStream(f))){in.readFully(b);}return Base64.encodeToString(b,Base64.NO_WRAP);}catch(Exception e){return null;}}
+    private String visionModelFor(String model){
+        String m=model==null?"":model.toLowerCase(Locale.ROOT);
+        String ep=prefs().getString("cloud_endpoint","");
+        if(ep.contains("groq.com")&&!m.contains("llama-4")&&!m.contains("vision"))return "meta-llama/llama-4-scout-17b-16e-instruct";
+        return model;
+    }
+    private void pickChatFiles(){
+        if(pendingAttachments.size()>=6){toast("الحد الأقصى 6 ملفات في الرسالة.");return;}
+        new AlertDialog.Builder(this).setTitle("📎 إرفاق").setItems(new String[]{"🖼️ صورة من المعرض","📄 ملف (PDF، نص، مستند…)"},(d,w)->{
+            Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+            if(w==0)i.setType("image/*");else i.setType("*/*");
+            try{startActivityForResult(i,PICK_CHAT_FILE);}catch(Exception e){toast("لا يوجد منتقي ملفات على الجهاز.");}
+        }).show();
+    }
+    private void handlePickedFiles(Intent data){
+        ArrayList<Uri> uris=new ArrayList<>();
+        if(data.getClipData()!=null){for(int i=0;i<data.getClipData().getItemCount();i++)uris.add(data.getClipData().getItemAt(i).getUri());}
+        else if(data.getData()!=null)uris.add(data.getData());
+        for(Uri u:uris){
+            if(pendingAttachments.size()+attachBusy>=6){toast("تم الاكتفاء بأول 6 ملفات.");break;}
+            attachBusy++;renderAttachStrip();
+            new Thread(()->{ChatAttachment a=null;String err=null;try{a=readAttachment(u);}catch(Throwable e){err=e.getMessage();}
+                final ChatAttachment fa=a;final String fe=err;
+                runOnUiThread(()->{attachBusy--;if(fa!=null)pendingAttachments.add(fa);else toast("تعذر قراءة الملف: "+fe);renderAttachStrip();});}).start();
+        }
+    }
+    private ChatAttachment readAttachment(Uri u)throws Exception{
+        ChatAttachment a=new ChatAttachment();
+        try(Cursor c=getContentResolver().query(u,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null)){if(c!=null&&c.moveToFirst()){if(!c.isNull(0))a.name=c.getString(0);if(!c.isNull(1))a.size=c.getLong(1);}}catch(Exception ignored){}
+        String mime=getContentResolver().getType(u);a.mime=mime==null?"":mime;
+        String lower=a.name.toLowerCase(Locale.ROOT);
+        if(a.mime.startsWith("image/")||lower.matches(".*\\.(jpe?g|png|webp|gif|bmp|heic|heif)$")){
+            String path=saveScaledImage(u);if(path==null)throw new Exception("صيغة الصورة غير مدعومة.");a.images.add(path);return a;
+        }
+        if(a.mime.equals("application/pdf")||lower.endsWith(".pdf")){readPdf(u,a);return a;}
+        boolean texty=a.mime.startsWith("text/")||a.mime.contains("json")||a.mime.contains("xml")||a.mime.contains("javascript")||a.mime.contains("csv")||
+            lower.matches(".*\\.(txt|md|csv|tsv|json|xml|html?|css|js|ts|tsx|jsx|java|kt|py|c|cpp|h|cs|php|rb|go|rs|swift|sql|sh|yml|yaml|ini|cfg|conf|log|srt|vtt|m3u8?|gradle|properties)$");
+        if(texty){
+            ByteArrayOutputStream out=new ByteArrayOutputStream();int limit=120*1024;
+            try(InputStream in=getContentResolver().openInputStream(u)){byte[] buf=new byte[8192];int n;while(in!=null&&(n=in.read(buf))!=-1&&out.size()<limit)out.write(buf,0,n);}
+            String t=new String(out.toByteArray(),"UTF-8");if(t.length()>60000){t=t.substring(0,60000);a.note="(تم إرسال أول جزء فقط من الملف لأنه طويل)";}
+            a.text=t;return a;
+        }
+        if(lower.endsWith(".docx")){String t=readDocx(u);if(t!=null&&!t.trim().isEmpty()){if(t.length()>60000){t=t.substring(0,60000);a.note="(تم إرسال أول جزء فقط)";}a.text=t;return a;}}
+        a.note="(لا يمكن قراءة محتوى هذا النوع من الملفات، أُرسلت معلوماته فقط)";return a;
+    }
+    private String readDocx(Uri u){try(java.util.zip.ZipInputStream z=new java.util.zip.ZipInputStream(getContentResolver().openInputStream(u))){java.util.zip.ZipEntry e;while((e=z.getNextEntry())!=null){if("word/document.xml".equals(e.getName())){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=z.read(b))!=-1&&out.size()<4*1024*1024)out.write(b,0,n);String x=new String(out.toByteArray(),"UTF-8");x=x.replaceAll("</w:p>","\n").replaceAll("<w:tab/>","\t").replaceAll("<[^>]+>","");return android.text.Html.fromHtml(x,android.text.Html.FROM_HTML_MODE_LEGACY).toString();}}}catch(Exception ignored){}return null;}
+    private String saveScaledImage(Uri u){
+        try{
+            android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;
+            try(InputStream in=getContentResolver().openInputStream(u)){android.graphics.BitmapFactory.decodeStream(in,null,o);}
+            int max=Math.max(o.outWidth,o.outHeight),sample=1;while(max/sample>2400)sample*=2;
+            android.graphics.BitmapFactory.Options o2=new android.graphics.BitmapFactory.Options();o2.inSampleSize=sample;
+            android.graphics.Bitmap bm;try(InputStream in=getContentResolver().openInputStream(u)){bm=android.graphics.BitmapFactory.decodeStream(in,null,o2);}
+            if(bm==null)return null;
+            int deg=0;try(InputStream in=getContentResolver().openInputStream(u)){android.media.ExifInterface ex=new android.media.ExifInterface(in);int or=ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1);deg=or==6?90:or==3?180:or==8?270:0;}catch(Exception ignored){}
+            return saveBitmap(bm,deg);
+        }catch(Throwable e){return null;}
+    }
+    private String saveBitmap(android.graphics.Bitmap bm,int deg)throws IOException{
+        float scale=Math.min(1f,1280f/Math.max(bm.getWidth(),bm.getHeight()));
+        android.graphics.Matrix mx=new android.graphics.Matrix();mx.postScale(scale,scale);if(deg!=0)mx.postRotate(deg);
+        android.graphics.Bitmap out=android.graphics.Bitmap.createBitmap(bm,0,0,bm.getWidth(),bm.getHeight(),mx,true);
+        File f=new File(chatImageDir(),"img_"+System.currentTimeMillis()+"_"+(int)(Math.random()*10000)+".jpg");
+        try(FileOutputStream fo=new FileOutputStream(f)){out.compress(android.graphics.Bitmap.CompressFormat.JPEG,82,fo);}
+        return f.getAbsolutePath();
+    }
+    private void readPdf(Uri u,ChatAttachment a)throws Exception{
+        try(ParcelFileDescriptor pfd=getContentResolver().openFileDescriptor(u,"r");android.graphics.pdf.PdfRenderer r=new android.graphics.pdf.PdfRenderer(pfd)){
+            int pages=r.getPageCount(),n=Math.min(pages,5);
+            for(int i=0;i<n;i++){try(android.graphics.pdf.PdfRenderer.Page pg=r.openPage(i)){float sc=1400f/Math.max(pg.getWidth(),pg.getHeight());int w=Math.max(1,(int)(pg.getWidth()*sc)),h=Math.max(1,(int)(pg.getHeight()*sc));
+                android.graphics.Bitmap bm=android.graphics.Bitmap.createBitmap(w,h,android.graphics.Bitmap.Config.ARGB_8888);bm.eraseColor(Color.WHITE);pg.render(bm,null,null,android.graphics.pdf.PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);a.images.add(saveBitmap(bm,0));}}
+            a.note="(ملف PDF من "+pages+" صفحة"+(pages>n?"؛ أُرسلت أول "+n+" صفحات كصور":"، أُرسلت صفحاته كصور")+")";
+        }
+    }
+    private void renderAttachStrip(){
+        if(attachStrip==null)return;attachStrip.removeAllViews();
+        for(ChatAttachment a:new ArrayList<>(pendingAttachments)){
+            String icon=!a.images.isEmpty()&&!a.name.toLowerCase(Locale.ROOT).endsWith(".pdf")?"🖼️":a.name.toLowerCase(Locale.ROOT).endsWith(".pdf")?"📕":a.text!=null?"📄":"📦";
+            String nm=a.name.length()>22?a.name.substring(0,20)+"…":a.name;
+            TextView c=txt(icon+" "+nm+"  ✕",12,white,false);c.setPadding(dp(10),dp(6),dp(10),dp(6));c.setBackground(roundBg(bg,dp(14),gold));
+            c.setOnClickListener(v->{pendingAttachments.remove(a);for(String p:a.images)new File(p).delete();renderAttachStrip();});
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-2,-2);lp.setMarginEnd(dp(6));attachStrip.addView(c,lp);
+        }
+        if(attachBusy>0){TextView c=txt("⏳ جارٍ تجهيز "+attachBusy+" ملف…",12,muted,false);c.setPadding(dp(10),dp(6),dp(10),dp(6));attachStrip.addView(c);}
+        if(attachScroll!=null)attachScroll.setVisibility(attachStrip.getChildCount()>0?View.VISIBLE:View.GONE);
+    }
+    private void sendWithAttachments(String text){
+        StringBuilder content=new StringBuilder(),display=new StringBuilder();JSONArray imgs=new JSONArray();
+        content.append(text.isEmpty()?"حلّل المرفقات التالية واشرح محتواها باختصار.":text);
+        display.append(text);
+        for(ChatAttachment a:pendingAttachments){
+            display.append(display.length()>0?"\n":"").append("📎 ").append(a.name);
+            content.append("\n\n[مرفق: ").append(a.name).append(a.mime.isEmpty()?"":" • "+a.mime).append(a.size>0?" • "+formatBytes(a.size):"").append("]");
+            if(a.note!=null)content.append("\n").append(a.note);
+            if(a.text!=null)content.append("\n----- محتوى الملف -----\n").append(a.text).append("\n----- نهاية الملف -----");
+            for(String p:a.images)imgs.put(p);
+        }
+        pendingAttachments.clear();chatInput.setText("");renderAttachStrip();
+        JSONObject m=message("user",content.toString());try{m.put("display",display.toString());if(imgs.length()>0)m.put("images",imgs);}catch(Exception ignored){}
+        conversation.add(m);saveConversation();addChatBubble(display.toString(),false,false,imgs);
+        if(!aiReady()){String a="لقراءة الملفات والصور أحتاج إعداد مزود ذكاء اصطناعي أولًا (Google Gemini مجاني ويدعم الصور وملفات PDF).\n[[open:settings]]";conversation.add(message("assistant",a));saveConversation();addChatBubble(a,true,false);return;}
+        chatBusy=true;showTyping();requestCloudAnswer();
+    }
+
+    private void toggleMic(){if(micListening){stopMic();return;}if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},REQ_MIC);return;}startMic();}
+    @Override public void onRequestPermissionsResult(int requestCode,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(requestCode,permissions,results);
+        if(requestCode==REQ_MIC){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)startMic();else{toast("يلزم إذن المايك لتحويل صوتك إلى نص.");if(!shouldShowRequestPermissionRationale(Manifest.permission.RECORD_AUDIO))new AlertDialog.Builder(this).setTitle("إذن المايك").setMessage("الإذن مرفوض. افتح إعدادات التطبيق ← الأذونات ← الميكروفون واختر «السماح».").setNegativeButton("إلغاء",null).setPositiveButton("فتح الإعدادات",(d,w)->startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())))).show();}}
+    }
+    private Intent speechIntent(){
+        String lang="ar".equals(prefs().getString("mic_lang","ar"))?"ar-SA":"en-US";
+        Intent i=new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE,lang);i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE,lang);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS,1);
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT,"تحدّث الآن…");
+        i.putExtra(android.speech.RecognizerIntent.EXTRA_CALLING_PACKAGE,getPackageName());
+        return i;
+    }
+    private void startMic(){
+        if(chatInput==null)return;
+        if(!android.speech.SpeechRecognizer.isRecognitionAvailable(this)){
+            try{startActivityForResult(speechIntent(),REQ_SPEECH_INTENT);}catch(Exception e){new AlertDialog.Builder(this).setTitle("التعرف على الصوت غير متاح").setMessage("جهازك لا يحتوي على خدمة تحويل الصوت إلى نص. ثبّت أو حدّث تطبيق Google ثم أعد المحاولة.").setPositiveButton("فتح المتجر",(d,w)->openExternal("https://play.google.com/store/apps/details?id=com.google.android.googlequicksearchbox")).setNegativeButton("إغلاق",null).show();}
+            return;
+        }
+        try{
+            if(recognizer!=null){recognizer.destroy();recognizer=null;}
+            recognizer=android.speech.SpeechRecognizer.createSpeechRecognizer(this);
+            micPrefix=chatInput.getText().toString().trim();
+            recognizer.setRecognitionListener(new android.speech.RecognitionListener(){
+                public void onReadyForSpeech(Bundle p){setMicUi(true);}
+                public void onBeginningOfSpeech(){}
+                public void onRmsChanged(float v){if(micButton!=null){float s=1f+Math.max(0,Math.min(10,v))/40f;micButton.setScaleX(s);micButton.setScaleY(s);}}
+                public void onBufferReceived(byte[] b){}
+                public void onEndOfSpeech(){}
+                public void onError(int e){setMicUi(false);String m;switch(e){case android.speech.SpeechRecognizer.ERROR_NO_MATCH:case android.speech.SpeechRecognizer.ERROR_SPEECH_TIMEOUT:m="لم أسمع كلامًا واضحًا، حاول مرة أخرى.";break;case android.speech.SpeechRecognizer.ERROR_NETWORK:case android.speech.SpeechRecognizer.ERROR_NETWORK_TIMEOUT:m="التعرف على الصوت يحتاج اتصالًا بالإنترنت.";break;case android.speech.SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS:m="يلزم إذن المايك.";break;case android.speech.SpeechRecognizer.ERROR_RECOGNIZER_BUSY:m="المايك مشغول، حاول بعد لحظة.";break;case android.speech.SpeechRecognizer.ERROR_CLIENT:return;default:m="تعذر التعرف على الصوت (رمز "+e+").";}toast(m);}
+                public void onResults(Bundle r){setMicUi(false);ArrayList<String> l=r.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);if(l!=null&&!l.isEmpty())putSpeech(l.get(0));}
+                public void onPartialResults(Bundle r){ArrayList<String> l=r.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);if(l!=null&&!l.isEmpty()&&!l.get(0).isEmpty())putSpeech(l.get(0));}
+                public void onEvent(int t,Bundle p){}
+            });
+            recognizer.startListening(speechIntent());setMicUi(true);
+        }catch(Exception e){setMicUi(false);try{startActivityForResult(speechIntent(),REQ_SPEECH_INTENT);}catch(Exception e2){toast("تعذر تشغيل المايك: "+e.getMessage());}}
+    }
+    private void putSpeech(String said){if(chatInput==null)return;chatInput.setText(micPrefix.isEmpty()?said:micPrefix+" "+said);chatInput.setSelection(chatInput.getText().length());}
+    private void setMicUi(boolean on){micListening=on;if(micButton!=null){micButton.setText(on?"⏹":"🎤");micButton.setBackground(roundBg(on?Color.rgb(170,40,40):bg,dp(22),on?Color.rgb(230,90,90):gold));if(!on){micButton.setScaleX(1f);micButton.setScaleY(1f);}}if(chatInput!=null)chatInput.setHint(on?"🎙️ أستمع إليك… تحدّث الآن":"اكتب رسالتك...");}
+    private void stopMic(){if(recognizer!=null){try{recognizer.stopListening();recognizer.destroy();}catch(Exception ignored){}recognizer=null;}if(micListening)setMicUi(false);}
 
     private void showCloudSettings(){
         destroyWeb();
