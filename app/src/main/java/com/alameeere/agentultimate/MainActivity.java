@@ -54,7 +54,7 @@ import org.json.JSONObject;
 import android.util.Base64;
 
 public class MainActivity extends Activity {
-    private final int bg=Color.rgb(12,13,16), panel=Color.rgb(27,29,34), gold=Color.rgb(225,190,112), white=Color.WHITE, muted=Color.LTGRAY;
+    private final int bg=Color.rgb(10,13,20), panel=Color.rgb(18,25,38), gold=Color.rgb(234,179,8), white=Color.rgb(248,250,252), muted=Color.rgb(148,163,184);
     private LinearLayout page; private ScrollView scroll; private final ArrayList<String> audit=new ArrayList<>();
     private static final int PICK_TREE=701;
     private Uri selectedTree;
@@ -65,39 +65,69 @@ public class MainActivity extends Activity {
     private TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setPadding(0,dp(4),0,dp(4));return t;}
     private void base(String title){destroyWeb();screen="page";scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(bg);page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(24),dp(18),dp(28));page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);scroll.addView(page);setContentView(scroll);TextView h=txt(title,24,gold,true);page.addView(h);button(page,"⌂  الرئيسية",this::showHome);}
     private void heading(String s){TextView t=txt(s,18,gold,true);t.setPadding(0,dp(18),0,dp(8));page.addView(t);}
-    private void info(String title,String body){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackground(roundBg(panel,dp(12),Color.rgb(45,49,58)));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);page.addView(c,lp);c.addView(txt(title,16,white,true));c.addView(txt(body,13,muted,false));}
+    private void info(String title,String body){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackground(roundBg(panel,dp(12),Color.rgb(36,48,68)));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);page.addView(c,lp);c.addView(txt(title,16,white,true));c.addView(txt(body,13,muted,false));}
     private TextView button(LinearLayout p,String label,Runnable action){TextView b=txt(label,16,white,true);b.setGravity(Gravity.CENTER);b.setBackground(buttonBackground());b.setPadding(dp(14),dp(14),dp(14),dp(14));b.setClickable(true);b.setFocusable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);p.addView(b,lp);b.setOnClickListener(v->action.run());return b;}
     private void showHome(){
         base("Alameeere Agent Ultimate");screen="home";
         page.addView(txt("ULTIMATE  •  مساعدك الذكي لإدارة الهاتف والمشاريع",13,gold,false));
-        info("لوحة التحكم","اختر أحد الأقسام. الأيقونات مربعة ومرتبة في شبكة من عمودين.");
+        info("لوحة التحكم","اختر أحد الأقسام أدناه للمتابعة. بوسترات تفاعلية مصممة للمس وشاشات الرسيفر وأجهزة TV.");
         LinearLayout grid=new LinearLayout(this);grid.setOrientation(LinearLayout.VERTICAL);page.addView(grid);
-        addTileRow(grid,"🧩\nإدارة التطبيقات",this::showApps,"🎬\nالترفيه",this::showEntertainment);
-        addTileRow(grid,"📁\nإدارة الملفات",this::showFiles,"🔐\nالأذونات",this::showPermissions);
-        addTileRow(grid,"🔋\nالبطارية",this::showBattery,"📶\nالشبكة والبيانات",this::showNetwork);
-        addTileRow(grid,"🤖\nالوكيل الذكي",this::showAssistant,"☁️\nإعداد الذكاء",this::showCloudSettings);
-        addTileRow(grid,"🧹\nتنظيف وترتيب",this::showCleaner,"🛠️\nإصلاح الأعطال",this::showDoctor);
-        addTileRow(grid,"📡\nرسيفر بي أوت",this::showBox,"🛡️\nسجل الحماية",this::showAudit);
+
+        addPosterRow(grid, R.drawable.poster_entertainment, this::showEntertainment, R.drawable.poster_apps, this::showApps);
+        addPosterRow(grid, R.drawable.poster_files, this::showFiles, R.drawable.poster_permissions, this::showPermissions);
+        addPosterRow(grid, R.drawable.poster_battery, this::showBattery, R.drawable.poster_network, this::showNetwork);
+        addPosterRow(grid, R.drawable.poster_assistant, this::showAssistant, R.drawable.poster_cloud, this::showCloudSettings);
+        addPosterRow(grid, R.drawable.poster_cleaner, this::showCleaner, R.drawable.poster_doctor, this::showDoctor);
+        addPosterRow(grid, R.drawable.poster_box, this::showBox, R.drawable.poster_audit, this::showAudit);
+
         button(page,"🔄 التحقق من تحديث التطبيق",()->checkForUpdate(false));
         button(page,"⚙️ معلومات التطبيق • الإصدار "+myVersionName(),()->infoDialog("Alameeere Agent Ultimate "+myVersionName(),"رقم البناء: "+myVersionCode()+"\nإدارة الهاتف بواجهة عربية: تنظيف وترتيب الملفات، إصلاح الشبكة والأعطال، مشغل ترفيه بحجب الإعلانات، ووكيل ذكي. التحديثات تصل من داخل التطبيق."));
         info("ضوابط الأمان","لا يحذف التطبيق أي ملف إلا بعد أن تراجع القائمة وتؤكد. الإجراءات التي تتطلب صلاحية نظام تفتح صفحة Android الرسمية لتنفذها بنفسك.");
     }
-    private void addTileRow(LinearLayout parent,String left,Runnable leftAction,String right,Runnable rightAction){
+
+    private void addPosterRow(LinearLayout parent, int res1, Runnable action1, int res2, Runnable action2){
         LinearLayout row=new LinearLayout(this);row.setOrientation(LinearLayout.HORIZONTAL);row.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);
-        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.bottomMargin=dp(10);parent.addView(row,rowLp);
-        row.addView(tile(left,leftAction),new LinearLayout.LayoutParams(0,dp(116),1));
-        View gap=new View(this);row.addView(gap,new LinearLayout.LayoutParams(dp(10),1));
-        row.addView(tile(right,rightAction),new LinearLayout.LayoutParams(0,dp(116),1));
+        LinearLayout.LayoutParams rowLp=new LinearLayout.LayoutParams(-1,-2);rowLp.bottomMargin=dp(12);parent.addView(row,rowLp);
+        row.addView(poster(res1,action1),new LinearLayout.LayoutParams(0,-2,1));
+        View gap=new View(this);row.addView(gap,new LinearLayout.LayoutParams(dp(12),1));
+        row.addView(poster(res2,action2),new LinearLayout.LayoutParams(0,-2,1));
     }
-    private TextView tile(String label,Runnable action){
-        TextView v=txt(label,16,white,true);v.setGravity(Gravity.CENTER);v.setLineSpacing(dp(5),1f);v.setBackground(tileBackground());v.setClickable(true);v.setFocusable(true);v.setOnClickListener(view->action.run());return v;
+
+    private View poster(int resId, Runnable action){
+        FrameLayout card=new FrameLayout(this);
+        card.setClickable(true);card.setFocusable(true);
+        card.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+
+        ImageView img=new ImageView(this);
+        if(resId!=0){try{img.setImageResource(resId);}catch(Exception e){img.setBackgroundColor(panel);}}
+        else img.setBackgroundColor(panel);
+        img.setAdjustViewBounds(true);
+        img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        card.addView(img,new FrameLayout.LayoutParams(-1,-2));
+
+        View focusOverlay=new View(this);
+        focusOverlay.setBackground(cardFocusBorder());
+        focusOverlay.setFocusable(false);
+        card.addView(focusOverlay,new FrameLayout.LayoutParams(-1,-1));
+
+        if(Build.VERSION.SDK_INT>=21){
+            card.setClipToOutline(true);
+            card.setOutlineProvider(new android.view.ViewOutlineProvider(){
+                @Override public void getOutline(View view,android.graphics.Outline outline){
+                    outline.setRoundRect(0,0,view.getWidth(),view.getHeight(),dp(16));
+                }
+            });
+        }
+        card.setOnClickListener(v->action.run());
+        return card;
     }
-    private android.graphics.drawable.Drawable tileBackground(){
+
+    private android.graphics.drawable.Drawable cardFocusBorder(){
         android.graphics.drawable.StateListDrawable sld=new android.graphics.drawable.StateListDrawable();
         android.graphics.drawable.GradientDrawable focused=new android.graphics.drawable.GradientDrawable();
-        focused.setColor(Color.rgb(42,46,55));focused.setCornerRadius(dp(18));focused.setStroke(dp(3),gold);
+        focused.setCornerRadius(dp(16));focused.setStroke(dp(3),gold);focused.setColor(Color.TRANSPARENT);
         android.graphics.drawable.GradientDrawable normal=new android.graphics.drawable.GradientDrawable();
-        normal.setColor(panel);normal.setCornerRadius(dp(18));normal.setStroke(dp(1),Color.rgb(55,60,72));
+        normal.setCornerRadius(dp(16));normal.setStroke(dp(1),Color.argb(70,255,255,255));normal.setColor(Color.TRANSPARENT);
         sld.addState(new int[]{android.R.attr.state_focused},focused);
         sld.addState(new int[]{android.R.attr.state_pressed},focused);
         sld.addState(new int[]{},normal);
@@ -106,9 +136,9 @@ public class MainActivity extends Activity {
     private android.graphics.drawable.Drawable buttonBackground(){
         android.graphics.drawable.StateListDrawable sld=new android.graphics.drawable.StateListDrawable();
         android.graphics.drawable.GradientDrawable focused=new android.graphics.drawable.GradientDrawable();
-        focused.setColor(Color.rgb(42,46,55));focused.setCornerRadius(dp(12));focused.setStroke(dp(2),gold);
+        focused.setColor(Color.rgb(30,40,58));focused.setCornerRadius(dp(12));focused.setStroke(dp(2),gold);
         android.graphics.drawable.GradientDrawable normal=new android.graphics.drawable.GradientDrawable();
-        normal.setColor(panel);normal.setCornerRadius(dp(12));normal.setStroke(dp(1),Color.rgb(45,49,58));
+        normal.setColor(panel);normal.setCornerRadius(dp(12));normal.setStroke(dp(1),Color.rgb(36,48,68));
         sld.addState(new int[]{android.R.attr.state_focused},focused);
         sld.addState(new int[]{android.R.attr.state_pressed},focused);
         sld.addState(new int[]{},normal);
@@ -481,7 +511,7 @@ public class MainActivity extends Activity {
         button(page,"➕ إضافة مصدر جديد",()->editSourceDialog(-1));
         boolean adblock=prefs().getBoolean("ent_adblock",true);
         button(page,adblock?"🛡️ مانع الإعلانات والنوافذ المنبثقة: مفعّل":"🛡️ مانع الإعلانات والنوافذ المنبثقة: متوقف",()->{prefs().edit().putBoolean("ent_adblock",!adblock).apply();showEntertainment();});
-        button(page,"↺ استعادة المصادر الافتراضية",()->new AlertDialog.Builder(this).setTitle("استعادة المصادر").setMessage("سيتم حذف تعديلاتك وإرجاع القائمة الأصلية. متابعة؟").setNegativeButton("إلغاء",null).setPositiveButton("استعادة",(d,w)->{prefs().edit().remove("ent_sources").apply();sourceStatus.clear();sourceMovedTo.clear();showEntertainment();}).show());
+        button(page,"↺ استعادة المصادر الافتراضية",()->new AlertDialog.Builder(this).setTitle("استعادة المصادر").setMessage("سيتم حذف تعديلاتك وإرجاع القائمة الأصلية. متابعة؟").setNegativeButton("إلغاء",null).setPositiveButton("استعادة",(d,w)->{prefs().edit().remove("ent_sources_v2").remove("ent_sources").apply();sourceStatus.clear();sourceMovedTo.clear();showEntertainment();}).show());
         info("ملاحظة","هذه المصادر مواقع خارجية لا يتحكم بها التطبيق، وقد تتوقف أو تغيّر عناوينها في أي وقت. استخدم «فحص المصادر» لمعرفة ما يعمل منها، وعدّل الرابط عند انتقال الموقع.");
     }
 
