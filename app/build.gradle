@@ -10,7 +10,7 @@ android {
         // رقم البناء يزيد تلقائيًا مع كل بناء على GitHub ليعمل التحديث من داخل التطبيق
         def run = System.getenv('GITHUB_RUN_NUMBER') ?: '0'
         versionCode 1000 + run.toInteger()
-        versionName "4.7.${run}"
+        versionName "4.8.${run}"
     }
     // مفتاح توقيع ثابت: كل نسخة جديدة تُثبَّت فوق السابقة دون حذفها
     signingConfigs {

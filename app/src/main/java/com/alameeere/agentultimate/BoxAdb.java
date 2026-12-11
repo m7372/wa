@@ -126,4 +126,107 @@ public class BoxAdb {
         try (Socket s = new Socket()) { s.connect(new InetSocketAddress(host, port), timeoutMs); return true; }
         catch (Exception e) { return false; }
     }
+
+    // ======================= ADB عبر كابل USB (OTG) =======================
+    /** واجهة ADB في جهاز USB (class 255 / subclass 66 / protocol 1). */
+    public static android.hardware.usb.UsbInterface findAdbInterface(android.hardware.usb.UsbDevice d) {
+        for (int i = 0; i < d.getInterfaceCount(); i++) {
+            android.hardware.usb.UsbInterface f = d.getInterface(i);
+            if (f.getInterfaceClass() == 255 && f.getInterfaceSubclass() == 66 && f.getInterfaceProtocol() == 1) return f;
+        }
+        return null;
+    }
+
+    /** يتصل بالرسيفر عبر الكابل ويشغّل ADB على الشبكة (مثل الأمر adb tcpip 5555). */
+    public static String usbTcpip(Context c, android.hardware.usb.UsbManager um, android.hardware.usb.UsbDevice d, int port, int waitSec) throws Exception {
+        android.hardware.usb.UsbInterface intf = findAdbInterface(d);
+        if (intf == null) throw new IOException("الجهاز الموصول لا يعرض واجهة ADB. فعّل «تصحيح أخطاء USB» في الرسيفر أو جرّب منفذ USB الآخر.");
+        android.hardware.usb.UsbEndpoint in = null, out = null;
+        for (int i = 0; i < intf.getEndpointCount(); i++) {
+            android.hardware.usb.UsbEndpoint e = intf.getEndpoint(i);
+            if (e.getType() != android.hardware.usb.UsbConstants.USB_ENDPOINT_XFER_BULK) continue;
+            if (e.getDirection() == android.hardware.usb.UsbConstants.USB_DIR_IN) in = e; else out = e;
+        }
+        if (in == null || out == null) throw new IOException("تعذر العثور على قنوات USB الخاصة بـ ADB.");
+        android.hardware.usb.UsbDeviceConnection uc = um.openDevice(d);
+        if (uc == null) throw new IOException("تعذر فتح جهاز USB. تأكد من الموافقة على إذن USB.");
+        if (!uc.claimInterface(intf, true)) { uc.close(); throw new IOException("تعذر حجز واجهة USB. أغلق أي تطبيق آخر يستخدم الكابل وأعد المحاولة."); }
+        UsbSocket s = new UsbSocket(uc, intf, in, out);
+        AdbConnection ac = null;
+        try {
+            ac = AdbConnection.create(s, crypto(c));
+            if (!ac.connect(waitSec, TimeUnit.SECONDS, false))
+                throw new IOException("لم تتم الموافقة من شاشة التلفزيون خلال المهلة. اختر «السماح دائمًا» ثم موافق.");
+            AdbStream st = ac.open("tcpip:" + port);
+            byte[] r = null;
+            try { r = st.read(); } catch (Exception ignored) {}
+            String res = r == null ? "" : new String(r, "UTF-8").trim();
+            return res.isEmpty() ? "restarting in TCP mode port: " + port : res;
+        } finally {
+            try { if (ac != null) ac.close(); } catch (Exception ignored) {}
+            try { s.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    /** مقبس وهمي ينقل رسائل ADB عبر USB، ويرسل الرأس (24 بايت) والبيانات كل منهما في دفعة مستقلة كما يتوقع adbd. */
+    static class UsbSocket extends Socket {
+        private final android.hardware.usb.UsbDeviceConnection uc;
+        private final android.hardware.usb.UsbInterface intf;
+        private final android.hardware.usb.UsbEndpoint epIn, epOut;
+        private volatile boolean closed;
+
+        UsbSocket(android.hardware.usb.UsbDeviceConnection uc, android.hardware.usb.UsbInterface intf,
+                  android.hardware.usb.UsbEndpoint in, android.hardware.usb.UsbEndpoint out) {
+            super(); this.uc = uc; this.intf = intf; this.epIn = in; this.epOut = out;
+        }
+
+        private final InputStream is = new InputStream() {
+            private final byte[] buf = new byte[16384]; private int pos, len;
+            @Override public int read() throws IOException { byte[] b = new byte[1]; int n = read(b, 0, 1); return n < 0 ? -1 : (b[0] & 0xff); }
+            @Override public int read(byte[] b, int off, int l) throws IOException {
+                if (l == 0) return 0;
+                while (pos >= len) {
+                    if (closed) throw new IOException("USB closed");
+                    int n = uc.bulkTransfer(epIn, buf, buf.length, 0);
+                    if (n < 0) throw new IOException("انقطع اتصال USB");
+                    pos = 0; len = n;
+                }
+                int c = Math.min(l, len - pos); System.arraycopy(buf, pos, b, off, c); pos += c; return c;
+            }
+        };
+
+        private final java.io.OutputStream os = new java.io.OutputStream() {
+            private final ByteArrayOutputStream pend = new ByteArrayOutputStream();
+            @Override public void write(int b) throws IOException { write(new byte[]{(byte) b}, 0, 1); }
+            @Override public synchronized void write(byte[] b, int off, int l) throws IOException {
+                pend.write(b, off, l);
+                byte[] a = pend.toByteArray(); int p = 0;
+                while (a.length - p >= 24) {
+                    int dl = (a[p + 12] & 0xff) | ((a[p + 13] & 0xff) << 8) | ((a[p + 14] & 0xff) << 16) | ((a[p + 15] & 0xff) << 24);
+                    if (dl < 0 || a.length - p < 24 + dl) break;
+                    send(a, p, 24); if (dl > 0) send(a, p + 24, dl);
+                    p += 24 + dl;
+                }
+                pend.reset(); if (p < a.length) pend.write(a, p, a.length - p);
+            }
+            private void send(byte[] a, int off, int l) throws IOException {
+                while (l > 0) {
+                    if (closed) throw new IOException("USB closed");
+                    int n = uc.bulkTransfer(epOut, a, off, Math.min(l, 16384), 5000);
+                    if (n < 0) throw new IOException("تعذر الإرسال عبر USB");
+                    off += n; l -= n;
+                }
+            }
+        };
+
+        @Override public InputStream getInputStream() { return is; }
+        @Override public java.io.OutputStream getOutputStream() { return os; }
+        @Override public boolean isConnected() { return !closed; }
+        @Override public boolean isClosed() { return closed; }
+        @Override public synchronized void close() {
+            if (closed) return; closed = true;
+            try { uc.releaseInterface(intf); } catch (Exception ignored) {}
+            try { uc.close(); } catch (Exception ignored) {}
+        }
+    }
 }

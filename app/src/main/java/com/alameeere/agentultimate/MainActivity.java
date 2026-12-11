@@ -159,6 +159,7 @@ public class MainActivity extends Activity {
         EditText port=new EditText(this);port.setSingleLine(true);port.setTextColor(white);port.setText(String.valueOf(prefs().getInt("box_port",5555)));port.setInputType(InputType.TYPE_CLASS_NUMBER);page.addView(port);
         button(page,"🔌 اتصال",()->{String h=ip.getText().toString().trim();int p=5555;try{p=Integer.parseInt(port.getText().toString().trim());}catch(Exception ignored){}if(h.isEmpty()){toast("أدخل عنوان IP أو استخدم البحث التلقائي.");return;}boxConnect(h,p);});
         button(page,"🔎 بحث تلقائي عن الرسيفر في الشبكة",()->boxScan(ip));
+        button(page,"🔗 فتح الاتصال عبر كابل USB (OTG)",()->boxUsb(ip));
         button(page,"📖 طريقة تفعيل الاتصال في الرسيفر",()->infoDialog("تفعيل الاتصال (مرة واحدة)",
             "1) في الرسيفر افتح: الإعدادات ← حول الجهاز (About / Device Preferences ← About).\n"+
             "2) اضغط على «رقم الإصدار / Build» 7 مرات حتى تظهر رسالة «أصبحت مطورًا».\n"+
@@ -166,7 +167,40 @@ public class MainActivity extends Activity {
             "4) فعّل «تصحيح أخطاء USB / USB debugging»، وإن وُجد «ADB عبر الشبكة / Network debugging» فعّله أيضًا.\n"+
             "5) اعرف عنوان IP من: الإعدادات ← الشبكة، أو استخدم «بحث تلقائي».\n"+
             "6) عند أول اتصال تظهر على التلفزيون رسالة «السماح بتصحيح الأخطاء؟» — اختر «السماح دائمًا من هذا الكمبيوتر» ثم موافق."));
-        info("لا يتصل؟","• تأكد أن الرسيفر والجوال على نفس الراوتر.\n• أعد تشغيل الرسيفر بعد تفعيل خيارات المطور.\n• بعض الأنظمة تفتح ADB على المنفذ 5555 فقط بعد تفعيل Network debugging.");
+        info("لا يتصل؟ (المنفذ 5555 مغلق)","• تأكد أن الرسيفر والجوال على نفس الراوتر.\n• كثير من الرسيفرات تفتح التصحيح عبر الكابل فقط. الحل مرة واحدة: وصّل الرسيفر بالجوال بوصلة OTG + كابل USB ذكر-ذكر، واضغط «🔗 فتح الاتصال عبر كابل USB». بعدها انزع الكابل واتصل بالواي فاي.\n• إذا أُعيد تشغيل الرسيفر قد يُغلق المنفذ وتعيد الخطوة.");
+    }
+    private void boxUsb(EditText ipField){
+        android.hardware.usb.UsbManager um=(android.hardware.usb.UsbManager)getSystemService(USB_SERVICE);
+        if(um==null){infoDialog("غير مدعوم","هذا الجوال لا يدعم توصيل أجهزة USB (OTG).");return;}
+        android.hardware.usb.UsbDevice dev=null;int count=0;
+        for(android.hardware.usb.UsbDevice d:um.getDeviceList().values()){count++;if(BoxAdb.findAdbInterface(d)!=null){dev=d;break;}}
+        if(dev==null){infoDialog(count==0?"لم يُكتشف أي جهاز USB":"الجهاز الموصول ليس في وضع التصحيح",
+            "1) فعّل «تصحيح أخطاء USB» في الرسيفر (خيارات المطور).\n"+
+            "2) وصّل وصلة OTG بالجوال، ثم كابل USB ذكر-ذكر (Type-A من الطرفين) بين الوصلة والرسيفر.\n"+
+            "3) جرّب منفذ USB الآخر في الرسيفر إذا لم يُكتشف، فمنفذ واحد فقط يدعم هذا الوضع غالبًا.\n"+
+            "4) فعّل OTG في إعدادات الجوال إن وُجد الخيار.\n"+
+            "5) اضغط الزر مرة أخرى."+(count>0?"\n\n(وُجد "+count+" جهاز USB بلا واجهة ADB)":""));return;}
+        final android.hardware.usb.UsbDevice fd=dev;
+        if(!um.hasPermission(fd)){
+            int fl=Build.VERSION.SDK_INT>=23?PendingIntent.FLAG_IMMUTABLE:0;
+            PendingIntent pi=PendingIntent.getBroadcast(this,0,new Intent(getPackageName()+".USB_PERMISSION").setPackage(getPackageName()),fl);
+            um.requestPermission(fd,pi);
+        }
+        ProgressDialog pd=ProgressDialog.show(this,"فتح الاتصال عبر الكابل…","1) وافق على إذن USB في الجوال.\n2) على التلفزيون اختر «السماح دائمًا من هذا الكمبيوتر» ثم موافق.",true,false);
+        boxExec.execute(()->{String res=null,err=null;
+            try{long t=System.currentTimeMillis();
+                while(!um.hasPermission(fd)){if(System.currentTimeMillis()-t>45000)throw new IOException("لم تتم الموافقة على إذن USB في الجوال.");Thread.sleep(400);}
+                res=BoxAdb.usbTcpip(this,um,fd,5555,60);}
+            catch(Throwable e){err=e.getMessage()==null?e.toString():e.getMessage();}
+            final String fr=res,fe=err;
+            runOnUiThread(()->{try{pd.dismiss();}catch(Exception ignored){}
+                if(fe!=null){new AlertDialog.Builder(this).setTitle("❌ تعذر فتح الاتصال عبر الكابل").setMessage(fe).setPositiveButton("حسنًا",null).show();return;}
+                log("فتح ADB الشبكي عبر USB");
+                String h=ipField.getText().toString().trim();if(h.isEmpty())h=prefs().getString("box_ip","");final String fh=h;
+                new AlertDialog.Builder(this).setTitle("✅ تم فتح منفذ الواي فاي في الرسيفر").setMessage("رد الرسيفر: "+fr+"\n\nيمكنك الآن نزع الكابل. سيتصل التطبيق بالرسيفر عبر الواي فاي."+(fh.isEmpty()?"\nأدخل عنوان IP للرسيفر أو استخدم البحث التلقائي.":""))
+                    .setPositiveButton(fh.isEmpty()?"بحث تلقائي":"اتصال الآن",(d,w)->{if(fh.isEmpty())boxScan(ipField);else{ProgressDialog wait=ProgressDialog.show(this,null,"انتظار إعادة تشغيل خدمة الاتصال في الرسيفر…",true,false);new Handler(getMainLooper()).postDelayed(()->{try{wait.dismiss();}catch(Exception ignored){}boxConnect(fh,5555);},3500);}})
+                    .setNegativeButton("لاحقًا",null).show();});
+        });
     }
     private void boxConnect(String h,int p){
         prefs().edit().putString("box_ip",h).putInt("box_port",p).apply();
