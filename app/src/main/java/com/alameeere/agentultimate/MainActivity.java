@@ -65,8 +65,8 @@ public class MainActivity extends Activity {
     private TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(Typeface.DEFAULT,Typeface.BOLD);t.setPadding(0,dp(4),0,dp(4));return t;}
     private void base(String title){destroyWeb();screen="page";scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(bg);page=new LinearLayout(this);page.setOrientation(1);page.setPadding(dp(18),dp(24),dp(18),dp(28));page.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);scroll.addView(page);setContentView(scroll);TextView h=txt(title,24,gold,true);page.addView(h);button(page,"⌂  الرئيسية",this::showHome);}
     private void heading(String s){TextView t=txt(s,18,gold,true);t.setPadding(0,dp(18),0,dp(8));page.addView(t);}
-    private void info(String title,String body){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackgroundColor(panel);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);page.addView(c,lp);c.addView(txt(title,16,white,true));c.addView(txt(body,13,muted,false));}
-    private TextView button(LinearLayout p,String label,Runnable action){TextView b=txt(label,16,white,true);b.setGravity(Gravity.CENTER);b.setBackgroundColor(panel);b.setPadding(dp(12),dp(15),dp(12),dp(15));b.setClickable(true);b.setFocusable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);p.addView(b,lp);b.setOnClickListener(v->action.run());return b;}
+    private void info(String title,String body){LinearLayout c=new LinearLayout(this);c.setOrientation(1);c.setPadding(dp(14),dp(12),dp(14),dp(12));c.setBackground(roundBg(panel,dp(12),Color.rgb(45,49,58)));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);page.addView(c,lp);c.addView(txt(title,16,white,true));c.addView(txt(body,13,muted,false));}
+    private TextView button(LinearLayout p,String label,Runnable action){TextView b=txt(label,16,white,true);b.setGravity(Gravity.CENTER);b.setBackground(buttonBackground());b.setPadding(dp(14),dp(14),dp(14),dp(14));b.setClickable(true);b.setFocusable(true);LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);lp.bottomMargin=dp(8);p.addView(b,lp);b.setOnClickListener(v->action.run());return b;}
     private void showHome(){
         base("Alameeere Agent Ultimate");screen="home";
         page.addView(txt("ULTIMATE  •  مساعدك الذكي لإدارة الهاتف والمشاريع",13,gold,false));
@@ -93,7 +93,26 @@ public class MainActivity extends Activity {
         TextView v=txt(label,16,white,true);v.setGravity(Gravity.CENTER);v.setLineSpacing(dp(5),1f);v.setBackground(tileBackground());v.setClickable(true);v.setFocusable(true);v.setOnClickListener(view->action.run());return v;
     }
     private android.graphics.drawable.Drawable tileBackground(){
-        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(panel);d.setCornerRadius(dp(18));d.setStroke(dp(1),gold);return d;
+        android.graphics.drawable.StateListDrawable sld=new android.graphics.drawable.StateListDrawable();
+        android.graphics.drawable.GradientDrawable focused=new android.graphics.drawable.GradientDrawable();
+        focused.setColor(Color.rgb(42,46,55));focused.setCornerRadius(dp(18));focused.setStroke(dp(3),gold);
+        android.graphics.drawable.GradientDrawable normal=new android.graphics.drawable.GradientDrawable();
+        normal.setColor(panel);normal.setCornerRadius(dp(18));normal.setStroke(dp(1),Color.rgb(55,60,72));
+        sld.addState(new int[]{android.R.attr.state_focused},focused);
+        sld.addState(new int[]{android.R.attr.state_pressed},focused);
+        sld.addState(new int[]{},normal);
+        return sld;
+    }
+    private android.graphics.drawable.Drawable buttonBackground(){
+        android.graphics.drawable.StateListDrawable sld=new android.graphics.drawable.StateListDrawable();
+        android.graphics.drawable.GradientDrawable focused=new android.graphics.drawable.GradientDrawable();
+        focused.setColor(Color.rgb(42,46,55));focused.setCornerRadius(dp(12));focused.setStroke(dp(2),gold);
+        android.graphics.drawable.GradientDrawable normal=new android.graphics.drawable.GradientDrawable();
+        normal.setColor(panel);normal.setCornerRadius(dp(12));normal.setStroke(dp(1),Color.rgb(45,49,58));
+        sld.addState(new int[]{android.R.attr.state_focused},focused);
+        sld.addState(new int[]{android.R.attr.state_pressed},focused);
+        sld.addState(new int[]{},normal);
+        return sld;
     }
     private void infoDialog(String title,String body){new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("حسنًا",null).show();}
 
@@ -386,13 +405,14 @@ public class MainActivity extends Activity {
 
     // ======================= الترفيه =======================
     private static final String[][] DEFAULT_SOURCES={
-        {"AloyTV","https://aloytv.co/"},
+        {"AloyTV","https://aloytv.me/"},
         {"شوف لايف","https://shooflive.watch/"},
         {"سيما وبس","https://cimawbas.sbs/"},
         {"شوف فري","https://shoffree.cc/"},
         {"We Sima","https://wecima.bar/"},
         {"MySeed","https://m.myseed.tv/"},
-        {"Akwam","https://akwams.org/"}
+        {"Akwam","https://akwams.org/"},
+        {"AlbashaTV (سيرفر الباشا)","https://albashatv.site/news.html"}
     };
     private static final String[] AD_HOSTS={"doubleclick.net","googlesyndication.com","googleadservices.com","adservice.google.com","popads.net","popcash.net","propellerads.com","propellerclick.com","adsterra.com","exoclick.com","exosrv.com","juicyads.com","onclickads.net","onclkds.com","hilltopads.net","trafficjunky.net","adcash.com","clickadu.com","mgid.com","taboola.com","outbrain.com","a-ads.com","yllix.com","monetag.com","highperformanceformat.com","profitablecpmrate.com","profitabledisplaynetwork.com","effectivegatecpm.com","realsrv.com","bidgear.com","adskeeper.com","pushame.com","richpartners.co","popunder.net","clickaine.com","galaksion.com","admaven.com","ad-maven.com","pushwhy.com","notifpush.com","adf.ly","shorte.st","popmyads.com","adnxs.com","adsrvr.org","zeropark.com","clickadilla.com","tsyndicate.com","trafficstars.com","trafficfactory.biz","ero-advertising.com","plugrush.com","adspyglass.com","acint.net","bngpt.com","dtscout.com","onclicka.com","onclickalgo.com","onclickperformance.com","pushnest.com","pushengage.com","adsco.re","cpmstar.com","revcontent.com","vidoomy.com","aclib.net","toprevenuegate.com","displayvertising.com","whitepoppy.com","stripchat.com","chaturbate.com","livejasmin.com","bongacams.com","camsoda.com","dolohen.com","sexemulator.com","juicyads.me","crakrevenue.com","adtng.com","landingtrk.com","go.oclasrv.com","oclasrv.com","pemsrv.com","s.magsrv.com","magsrv.com","ufouxbwn.com","playmogo.com","adex.com","adexmedias.com","adsessionserv.com","clickunder.com","popcash.com","onclickmega.com","ptrfc.com","dsnextgen.com","hotjar.com","histats.com","yandexmetrica.com","mc.yandex.ru","tracking.cimanow.net","adtival.network","bvtpk.com","wpu.sh","sexypages.club","1xbet.com","melbet.com","betwinner.com","linebet.com","22bet.com","mostbet.com","pin-up.com","1win.com","stake.com"};
     private static final String[] ADULT_WORDS={"porn","xxx","xnxx","xvideo","xhamster","redtube","youporn","pornhub","sex","nude","hentai","milf","erotic","escort","fuck","adult","onlyfans","camgirl","livecam","spankbang","brazzers","nsfw","sax","sexy","neked","naked","3gp-","sharmota","nik","a7a"};
@@ -407,7 +427,7 @@ public class MainActivity extends Activity {
     private static final String POPUP_KILLER_JS="(function(){try{if(window.__alPK)return;window.__alPK=1;var noop=function(){return null;};try{Object.defineProperty(window,'open',{value:noop,writable:false,configurable:false});}catch(e){window.open=noop;}"
         +"var fix=function(){try{document.querySelectorAll('a[target]').forEach(function(a){a.removeAttribute('target');});"
         +"var W=innerWidth,H=innerHeight;document.querySelectorAll('body *').forEach(function(el){var cs=getComputedStyle(el);if(cs.position!=='fixed'&&cs.position!=='absolute')return;var z=parseInt(cs.zIndex)||0;if(z<100)return;var r=el.getBoundingClientRect();if(r.width>=W*0.8&&r.height>=H*0.8&&!el.querySelector('video,iframe[src*=\"embed\"],input')){var op=parseFloat(cs.opacity);var bg=cs.backgroundColor;if(op<0.2||bg==='rgba(0, 0, 0, 0)'||bg==='transparent'){el.remove();}}});}catch(e){}};"
-        +"var AT=/\u0627\u0646\u0642\u0631 \u0644\u0644\u0645\u062a\u0627\u0628\u0639\u0629|\u0623\u0643\u062f \u0623\u0646 \u0639\u0645\u0631\u0643|\u0627\u0644\u0633\u0645\u0627\u062d. \u0644\u0639\u0631\u0636|Verifica que eres|Click (Allow|to continue)|Press Allow|not a robot|ADEX\\.COM|playmogo|18\\+ only|Are you 18/i;"+"var fix2=function(){try{var W=innerWidth,H=innerHeight;document.querySelectorAll('iframe,script[src],img[src],a[href]').forEach(function(el){var u=el.src||el.href;if(!u)return;var h;try{h=new URL(u,location.href).hostname;}catch(e){return;}if(window.__alb&&__alb.b(h)){if(el.tagName==='A'){el.removeAttribute('href');el.style.pointerEvents='none';}else el.remove();}});"+"document.querySelectorAll('body div,body section,body aside').forEach(function(el){var cs=getComputedStyle(el);if(cs.position!=='fixed'&&cs.position!=='absolute')return;if((parseInt(cs.zIndex)||0)<10)return;var r=el.getBoundingClientRect();if(r.width*r.height<W*H*0.12)return;if(el.querySelector('video'))return;if(AT.test((el.innerText||'').slice(0,600)))el.remove();});}catch(e){}};"+"fix();fix2();setInterval(function(){fix();fix2();},1200);"
+        +"var AT=/\u0627\u0646\u0642\u0631 \u0644\u0644\u0645\u062a\u0627\u0628\u0639\u0629|\u0623\u0643\u062f \u0623\u0646 \u0639\u0645\u0631\u0643|\u0627\u0644\u0633\u0645\u0627\u062d. \u0644\u0639\u0631\u0636|Verifica que eres|Click (Allow|to continue)|Press Allow|not a robot|ADEX\\.COM|playmogo|18\\+ only|Are you 18/i;"+"var fix2=function(){try{var W=innerWidth,H=innerHeight;document.querySelectorAll('iframe,script[src],img[src],a[href]').forEach(function(el){var u=el.src||el.href;if(!u)return;var h;try{h=new URL(u,location.href).hostname;}catch(e){return;}if(window.__alb&&__alb.b(h)){if(el.tagName==='A'){el.removeAttribute('href');el.style.pointerEvents='none';}else el.remove();}});"+"document.querySelectorAll('body div,body section,body aside').forEach(function(el){var cs=getComputedStyle(el);if(cs.position!=='fixed'&&cs.position!=='absolute')return;if((parseInt(cs.zIndex)||0)<10)return;var r=el.getBoundingClientRect();if(r.width*r.height<W*H*0.12)return;if(el.querySelector('video'))return;if(AT.test((el.innerText||'').slice(0,600)))el.remove();});}catch(e){}};"+"fix();fix2();var tvFix=function(){try{var W=innerWidth,H=innerHeight;if(W>=600){var st=document.getElementById('__altv');if(!st){st=document.createElement('style');st.id='__altv';st.textContent='@media(min-width:600px){.ay-grid,[class*="grid"]{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(140px,1fr))!important;gap:12px!important;padding:8px!important;box-sizing:border-box!important;}.ay-card,[class*="card"]{width:100%!important;max-width:180px!important;margin:0 auto!important;box-sizing:border-box!important;}.ay-card-media,a[class*="media"]{display:block!important;width:100%!important;aspect-ratio:2/3!important;max-height:260px!important;overflow:hidden!important;border-radius:8px!important;position:relative!important;}.ay-card-media img,a[class*="media"] img,img[class*="poster"]{width:100%!important;height:100%!important;object-fit:cover!important;display:block!important;}img{max-height:80vh!important;}}';(document.head||document.documentElement).appendChild(st);}}}catch(e){}};tvFix();setInterval(function(){fix();fix2();tvFix();},1500);"
         +"document.addEventListener('click',function(e){var a=e.target&&e.target.closest?e.target.closest('a'):null;if(a&&a.href&&a.host&&a.host!==location.host&&!/^(javascript|#)/.test(a.getAttribute('href')||'')){var t=a.host.split('.').slice(-2)[0],h=location.host.split('.').slice(-2)[0];if(t.indexOf(h)<0&&h.indexOf(t)<0){e.preventDefault();e.stopImmediatePropagation();}}},true);"
         +"}catch(e){}})();";
 
@@ -424,13 +444,13 @@ public class MainActivity extends Activity {
     @SuppressWarnings("deprecation") private String htmlText(String x){return Build.VERSION.SDK_INT>=24?android.text.Html.fromHtml(x,android.text.Html.FROM_HTML_MODE_LEGACY).toString():android.text.Html.fromHtml(x).toString();}
     private SharedPreferences prefs(){return getPreferences(MODE_PRIVATE);}
     private JSONArray loadSources(){
-        String s=prefs().getString("ent_sources",null);
+        String s=prefs().getString("ent_sources_v2",null);
         if(s!=null){try{JSONArray a=new JSONArray(s);if(a.length()>0)return a;}catch(Exception ignored){}}
         JSONArray a=new JSONArray();
         for(String[] d:DEFAULT_SOURCES){JSONObject o=new JSONObject();try{o.put("name",d[0]);o.put("url",d[1]);}catch(Exception ignored){}a.put(o);}
         return a;
     }
-    private void saveSources(JSONArray a){prefs().edit().putString("ent_sources",a.toString()).apply();}
+    private void saveSources(JSONArray a){prefs().edit().putString("ent_sources_v2",a.toString()).apply();}
     private String hostOf(String url){try{String h=Uri.parse(url).getHost();return h==null?"":h.toLowerCase(Locale.ROOT);}catch(Exception e){return "";}}
     private boolean isAdHost(String host){if(host==null)return false;host=host.toLowerCase(Locale.ROOT);for(String a:AD_HOSTS)if(host.equals(a)||host.endsWith("."+a))return true;return (isAdultHost(host)||inBlocklist(host))&&!isAllowedSite(host);}
 
@@ -549,8 +569,12 @@ public class MainActivity extends Activity {
         ws.setBuiltInZoomControls(true);ws.setDisplayZoomControls(false);
         ws.setAllowFileAccess(false);ws.setAllowContentAccess(false);
         ws.setJavaScriptCanOpenWindowsAutomatically(false);ws.setSupportMultipleWindows(true);
-        ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
+        if(Build.VERSION.SDK_INT>=21)ws.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         ws.setUserAgentString(ws.getUserAgentString().replace("; wv",""));
+        ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+        try{ws.setRenderPriority(WebSettings.RenderPriority.HIGH);}catch(Exception ignored){}
+        entertainmentWeb.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        entertainmentWeb.setScrollBarStyle(View.SCROLLBARS_INSIDE_OVERLAY);
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(entertainmentWeb,true);
         final boolean adblock=prefs().getBoolean("ent_adblock",true);
