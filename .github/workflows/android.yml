@@ -18,7 +18,7 @@ jobs:
         with:
           gradle-version: '8.7'
       - name: Build debug APK
-        run: gradle assembleDebug
+        run: gradle lintDebug assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: Alameeere-Agent-Ultimate-Debug-APK
@@ -31,7 +31,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VC }}
-          name: Alameeere Agent 4.6.${{ github.run_number }}
+          name: Alameeere Agent 4.7.${{ github.run_number }}
           body: ${{ github.event.head_commit.message }}
           files: Alameeere-Agent.apk
           make_latest: true

@@ -77,7 +77,8 @@ public class MainActivity extends Activity {
         addTileRow(grid,"🔋\nالبطارية",this::showBattery,"📶\nالشبكة والبيانات",this::showNetwork);
         addTileRow(grid,"🤖\nالوكيل الذكي",this::showAssistant,"☁️\nإعداد الذكاء",this::showCloudSettings);
         addTileRow(grid,"🧹\nتنظيف وترتيب",this::showCleaner,"🛠️\nإصلاح الأعطال",this::showDoctor);
-        addTileRow(grid,"🛡️\nسجل الحماية",this::showAudit,"🔄\nالتحقق من التحديث",()->checkForUpdate(false));
+        addTileRow(grid,"📡\nرسيفر بي أوت",this::showBox,"🛡️\nسجل الحماية",this::showAudit);
+        button(page,"🔄 التحقق من تحديث التطبيق",()->checkForUpdate(false));
         button(page,"⚙️ معلومات التطبيق • الإصدار "+myVersionName(),()->infoDialog("Alameeere Agent Ultimate "+myVersionName(),"رقم البناء: "+myVersionCode()+"\nإدارة الهاتف بواجهة عربية: تنظيف وترتيب الملفات، إصلاح الشبكة والأعطال، مشغل ترفيه بحجب الإعلانات، ووكيل ذكي. التحديثات تصل من داخل التطبيق."));
         info("ضوابط الأمان","لا يحذف التطبيق أي ملف إلا بعد أن تراجع القائمة وتؤكد. الإجراءات التي تتطلب صلاحية نظام تفتح صفحة Android الرسمية لتنفذها بنفسك.");
     }
@@ -95,6 +96,259 @@ public class MainActivity extends Activity {
         android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();d.setColor(panel);d.setCornerRadius(dp(18));d.setStroke(dp(1),gold);return d;
     }
     private void infoDialog(String title,String body){new AlertDialog.Builder(this).setTitle(title).setMessage(body).setPositiveButton("حسنًا",null).show();}
+
+
+    // ======================= رسيفر بي أوت (DreamMax B9S2 • أندرويد) =======================
+    private static final int PICK_BOX_APK=705, PICK_BOX_FILE=706;
+    private BoxAdb box;
+    private final java.util.concurrent.ExecutorService boxExec=java.util.concurrent.Executors.newSingleThreadExecutor();
+    private String boxModel="";
+    private boolean boxPreview=false;
+    private ImageView boxScreen;
+
+    private void boxRun(String busy,java.util.concurrent.Callable<String> job,java.util.function.Consumer<String> done){
+        ProgressDialog pd=busy==null?null:ProgressDialog.show(this,null,busy,true,false);
+        boxExec.execute(()->{String r;boolean ok=true;
+            try{r=job.call();}catch(Throwable e){ok=false;r=e.getMessage()==null?e.toString():e.getMessage();
+                if(box!=null&&(e instanceof IOException||String.valueOf(r).contains("closed")||String.valueOf(r).contains("Broken pipe"))){box.close();box=null;r="انقطع الاتصال بالرسيفر. أعد الاتصال.\n("+r+")";}}
+            final String fr=r;final boolean fok=ok;
+            runOnUiThread(()->{if(pd!=null)try{pd.dismiss();}catch(Exception ignored){}
+                if(!fok){new AlertDialog.Builder(this).setTitle("⚠️ تعذر التنفيذ").setMessage(fr).setPositiveButton("حسنًا",null).show();if(box==null&&"box".equals(screen))showBox();return;}
+                if(done!=null)done.accept(fr);});
+        });
+    }
+    private boolean boxReady(){if(box!=null&&box.isConnected())return true;toast("اتصل بالرسيفر أولًا.");showBox();return false;}
+    private String phoneIp(){
+        try{WifiManager wm=(WifiManager)getApplicationContext().getSystemService(WIFI_SERVICE);int ip=wm.getConnectionInfo().getIpAddress();
+            if(ip!=0)return (ip&0xff)+"."+((ip>>8)&0xff)+"."+((ip>>16)&0xff)+"."+((ip>>24)&0xff);}catch(Exception ignored){}
+        try{for(java.net.NetworkInterface ni:Collections.list(java.net.NetworkInterface.getNetworkInterfaces()))for(java.net.InetAddress a:Collections.list(ni.getInetAddresses()))
+            if(!a.isLoopbackAddress()&&a instanceof java.net.Inet4Address&&a.isSiteLocalAddress())return a.getHostAddress();}catch(Exception ignored){}
+        return null;
+    }
+
+    private void showBox(){
+        base("📡 رسيفر بي أوت");screen="box";
+        ImageView img=new ImageView(this);img.setImageResource(R.drawable.box_device);img.setAdjustViewBounds(true);img.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams il=new LinearLayout.LayoutParams(-1,-2);il.bottomMargin=dp(8);page.addView(img,il);
+        page.addView(txt("DreamMax B9S2 • Amlogic S905D • Android TV",13,gold,false));
+        if(box==null||!box.isConnected()){showBoxConnect();return;}
+        info("✅ متصل بالرسيفر",(boxModel.isEmpty()?"":boxModel+"\n")+"العنوان: "+box.host+":"+box.port);
+        button(page,"ℹ️ معلومات وحالة الرسيفر",this::boxInfo);
+        heading("التحديث والتطبيقات");
+        button(page,"⬆️ تثبيت أو تحديث تطبيق من الجوال (APK)",()->pickFor(PICK_BOX_APK,"application/vnd.android.package-archive",false));
+        button(page,"🧩 التطبيقات المثبتة على الرسيفر",this::boxApps);
+        info("تحديث نظام الرسيفر (Firmware)","التطبيق يحدّث التطبيقات على الرسيفر. أما فلاش نظام كامل (ملف img) فيتم فقط من كمبيوتر عبر USB Burning Tool وكابل USB، لأن أي خطأ فيه قد يعطّل الجهاز.");
+        heading("التحكم");
+        button(page,"🎮 الريموت من الجوال",this::showBoxRemote);
+        button(page,"⚙️ فتح إعدادات الرسيفر",this::boxSettingsMenu);
+        button(page,"🔵 البلوتوث في الرسيفر",this::boxBluetooth);
+        button(page,"📷 لقطة من شاشة الرسيفر",()->boxScreenshot(null));
+        heading("الملفات والصيانة");
+        button(page,"📤 نقل ملفات من الجوال إلى الرسيفر",()->pickFor(PICK_BOX_FILE,"*/*",true));
+        button(page,"📂 الملفات في مجلد Download بالرسيفر",this::boxListDownloads);
+        button(page,"🧹 تنظيف وتسريع الرسيفر",this::boxClean);
+        button(page,"🩺 فحص الأعطال وحل المشاكل",this::boxDoctor);
+        button(page,"🔁 إعادة تشغيل الرسيفر",()->new AlertDialog.Builder(this).setTitle("إعادة التشغيل").setMessage("سيُعاد تشغيل الرسيفر وينقطع الاتصال. متابعة؟").setNegativeButton("إلغاء",null).setPositiveButton("إعادة تشغيل",(d,w)->boxRun("جارٍ الإرسال…",()->{try{box.shell("reboot");}catch(Exception ignored){}box.close();box=null;return "";},r->{toast("تم إرسال أمر إعادة التشغيل. انتظر دقيقة ثم أعد الاتصال.");log("إعادة تشغيل الرسيفر");showBox();})).show());
+        button(page,"⛔ قطع الاتصال",()->{boxExec.execute(()->{if(box!=null)box.close();box=null;});boxModel="";showBox();});
+    }
+    private void showBoxConnect(){
+        info("الاتصال بالرسيفر","يجب أن يكون الجوال والرسيفر على نفس شبكة الواي فاي (أو الرسيفر موصول بكابل على نفس الراوتر). ثم فعّل «تصحيح الأخطاء عبر الشبكة/ADB» في الرسيفر مرة واحدة.");
+        page.addView(txt("عنوان IP للرسيفر",14,gold,true));
+        EditText ip=new EditText(this);ip.setSingleLine(true);ip.setTextColor(white);ip.setHintTextColor(muted);ip.setHint("مثال: 192.168.1.50");ip.setText(prefs().getString("box_ip",""));ip.setInputType(InputType.TYPE_CLASS_TEXT);page.addView(ip);
+        page.addView(txt("المنفذ",14,gold,true));
+        EditText port=new EditText(this);port.setSingleLine(true);port.setTextColor(white);port.setText(String.valueOf(prefs().getInt("box_port",5555)));port.setInputType(InputType.TYPE_CLASS_NUMBER);page.addView(port);
+        button(page,"🔌 اتصال",()->{String h=ip.getText().toString().trim();int p=5555;try{p=Integer.parseInt(port.getText().toString().trim());}catch(Exception ignored){}if(h.isEmpty()){toast("أدخل عنوان IP أو استخدم البحث التلقائي.");return;}boxConnect(h,p);});
+        button(page,"🔎 بحث تلقائي عن الرسيفر في الشبكة",()->boxScan(ip));
+        button(page,"📖 طريقة تفعيل الاتصال في الرسيفر",()->infoDialog("تفعيل الاتصال (مرة واحدة)",
+            "1) في الرسيفر افتح: الإعدادات ← حول الجهاز (About / Device Preferences ← About).\n"+
+            "2) اضغط على «رقم الإصدار / Build» 7 مرات حتى تظهر رسالة «أصبحت مطورًا».\n"+
+            "3) ارجع للإعدادات ← خيارات المطور (Developer options).\n"+
+            "4) فعّل «تصحيح أخطاء USB / USB debugging»، وإن وُجد «ADB عبر الشبكة / Network debugging» فعّله أيضًا.\n"+
+            "5) اعرف عنوان IP من: الإعدادات ← الشبكة، أو استخدم «بحث تلقائي».\n"+
+            "6) عند أول اتصال تظهر على التلفزيون رسالة «السماح بتصحيح الأخطاء؟» — اختر «السماح دائمًا من هذا الكمبيوتر» ثم موافق."));
+        info("لا يتصل؟","• تأكد أن الرسيفر والجوال على نفس الراوتر.\n• أعد تشغيل الرسيفر بعد تفعيل خيارات المطور.\n• بعض الأنظمة تفتح ADB على المنفذ 5555 فقط بعد تفعيل Network debugging.");
+    }
+    private void boxConnect(String h,int p){
+        prefs().edit().putString("box_ip",h).putInt("box_port",p).apply();
+        ProgressDialog pd=ProgressDialog.show(this,"جارٍ الاتصال بالرسيفر…","إذا ظهرت رسالة على شاشة التلفزيون اختر «السماح دائمًا» ثم موافق.",true,false);
+        boxExec.execute(()->{String err=null;BoxAdb b=new BoxAdb(h,p);
+            try{if(!BoxAdb.portOpen(h,p,3000))throw new IOException("المنفذ "+p+" مغلق على "+h+".\nفعّل تصحيح الأخطاء (ADB) في الرسيفر وتأكد من العنوان.");
+                b.connect(this,60);
+                String m=b.shell("getprop ro.product.manufacturer; getprop ro.product.model; getprop ro.build.version.release");
+                String[] l=m.split("\n");boxModel=(l.length>1?l[0]+" "+l[1]:m)+(l.length>2?" • Android "+l[2]:"");box=b;}
+            catch(Throwable e){b.close();err=e.getMessage()==null?e.toString():e.getMessage();}
+            final String fe=err;
+            runOnUiThread(()->{try{pd.dismiss();}catch(Exception ignored){}
+                if(fe!=null)new AlertDialog.Builder(this).setTitle("❌ تعذر الاتصال").setMessage(fe).setPositiveButton("حسنًا",null).show();
+                else{log("اتصال بالرسيفر "+h);toast("تم الاتصال بالرسيفر ✓");}
+                showBox();});
+        });
+    }
+    private void boxScan(EditText target){
+        String me=phoneIp();if(me==null){toast("اتصل بشبكة الواي فاي أولًا.");return;}
+        String prefix=me.substring(0,me.lastIndexOf('.')+1);
+        ProgressDialog pd=ProgressDialog.show(this,null,"جارٍ البحث في الشبكة "+prefix+"x …",true,false);
+        new Thread(()->{
+            java.util.concurrent.ExecutorService pool=java.util.concurrent.Executors.newFixedThreadPool(40);
+            final List<String> found=Collections.synchronizedList(new ArrayList<>());
+            for(int i=1;i<255;i++){String h=prefix+i;if(h.equals(me))continue;pool.execute(()->{if(BoxAdb.portOpen(h,5555,700))found.add(h);});}
+            pool.shutdown();try{pool.awaitTermination(30,java.util.concurrent.TimeUnit.SECONDS);}catch(Exception ignored){}
+            runOnUiThread(()->{try{pd.dismiss();}catch(Exception ignored){}
+                if(found.isEmpty()){new AlertDialog.Builder(this).setTitle("لم يُعثر على الرسيفر").setMessage("لا يوجد جهاز يفتح منفذ ADB (5555) في شبكتك.\nفعّل تصحيح الأخطاء في الرسيفر (اضغط «طريقة تفعيل الاتصال») ثم أعد البحث، أو أدخل العنوان يدويًا من إعدادات الشبكة في الرسيفر.").setPositiveButton("حسنًا",null).show();return;}
+                String[] arr=found.toArray(new String[0]);
+                new AlertDialog.Builder(this).setTitle("أجهزة وُجدت ("+arr.length+")").setItems(arr,(d,w)->{target.setText(arr[w]);boxConnect(arr[w],5555);}).show();});
+        }).start();
+    }
+    private void pickFor(int code,String mime,boolean multi){
+        if(!boxReady())return;
+        Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.addCategory(Intent.CATEGORY_OPENABLE);i.setType(mime);if(multi)i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE,true);
+        if(code==PICK_BOX_APK)i.putExtra(Intent.EXTRA_MIME_TYPES,new String[]{"application/vnd.android.package-archive","application/octet-stream"});
+        try{startActivityForResult(i,code);}catch(Exception e){toast("لا يوجد منتقي ملفات على الجهاز.");}
+    }
+    private String[] uriNameSize(Uri u){String name="file";long size=-1;try(Cursor c=getContentResolver().query(u,new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE},null,null,null)){if(c!=null&&c.moveToFirst()){if(!c.isNull(0))name=c.getString(0);if(!c.isNull(1))size=c.getLong(1);}}catch(Exception ignored){}return new String[]{name,String.valueOf(size)};}
+    private void boxPushUris(List<Uri> uris,boolean install){
+        if(!boxReady())return;
+        ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(1000);pb.setPadding(dp(24),dp(20),dp(24),dp(8));
+        TextView st=txt("",13,Color.DKGRAY,false);st.setPadding(dp(24),0,dp(24),dp(16));
+        LinearLayout v=new LinearLayout(this);v.setOrientation(1);v.addView(pb);v.addView(st);
+        AlertDialog dlg=new AlertDialog.Builder(this).setTitle(install?"تثبيت على الرسيفر…":"نقل الملفات إلى الرسيفر…").setView(v).setCancelable(false).show();
+        boxExec.execute(()->{StringBuilder res=new StringBuilder();
+            for(int k=0;k<uris.size();k++){Uri u=uris.get(k);String[] ns=uriNameSize(u);String name=ns[0].replaceAll("[\\\\/:*?\"<>|']","_");long size=Long.parseLong(ns[1]);final int idx=k;
+                runOnUiThread(()->st.setText((idx+1)+"/"+uris.size()+" • "+name));
+                String remote=install?"/data/local/tmp/alm_install.apk":"/sdcard/Download/"+name;
+                try(InputStream in=getContentResolver().openInputStream(u)){
+                    final long[] last={0};
+                    box.push(in,size,remote,(d,t)->{long now=System.currentTimeMillis();if(now-last[0]>200){last[0]=now;runOnUiThread(()->{if(t>0)pb.setProgress((int)(d*1000/t));st.setText((idx+1)+"/"+uris.size()+" • "+name+"\n"+formatBytes(d)+(t>0?" / "+formatBytes(t):""));});}});
+                    if(install){runOnUiThread(()->st.setText("جارٍ التثبيت على الرسيفر… قد يستغرق دقيقة"));
+                        String out=box.shell("pm install -r \""+remote+"\" 2>&1; rm -f \""+remote+"\"");
+                        res.append(out.contains("Success")?"✅ تم تثبيت/تحديث: "+name:"❌ "+name+"\n"+out).append("\n");}
+                    else res.append("✅ ").append(name).append(" ← Download\n");
+                }catch(Throwable e){res.append("❌ ").append(name).append(": ").append(e.getMessage()).append("\n");if(box!=null&&!box.isConnected()){box=null;break;}}
+            }
+            runOnUiThread(()->{try{dlg.dismiss();}catch(Exception ignored){}log((install?"تثبيت على الرسيفر: ":"نقل ملفات للرسيفر: ")+uris.size());
+                new AlertDialog.Builder(this).setTitle("النتيجة").setMessage(res.toString().trim()+(install?"":"\n\nالملفات موجودة في مجلد Download داخل الرسيفر.")).setPositiveButton("حسنًا",null).show();});
+        });
+    }
+    private void boxInfo(){
+        if(!boxReady())return;
+        boxRun("جارٍ قراءة معلومات الرسيفر…",()->{
+            String m=box.shell("echo \"الطراز: $(getprop ro.product.manufacturer) $(getprop ro.product.model)\"; echo \"أندرويد: $(getprop ro.build.version.release) (API $(getprop ro.build.version.sdk))\"; echo \"إصدار النظام: $(getprop ro.build.display.id)\"; echo \"المعالج: $(getprop ro.board.platform) $(getprop ro.product.cpu.abi)\"; echo \"مدة التشغيل: $(cut -d. -f1 /proc/uptime) ثانية\"; echo; echo '--- الذاكرة ---'; grep -E 'MemTotal|MemAvailable|MemFree' /proc/meminfo; echo; echo '--- التخزين ---'; df /data /sdcard 2>/dev/null; echo; echo '--- الحرارة ---'; cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null; echo; echo '--- الشبكة ---'; ip -4 addr show 2>/dev/null | grep inet");
+            return m;},r->infoDialog("معلومات الرسيفر",r));
+    }
+    private void boxApps(){
+        if(!boxReady())return;
+        boxRun("جارٍ جلب التطبيقات…",()->box.shell("pm list packages -3 2>/dev/null | sed 's/package://' | sort"),r->{
+            String[] pk=r.trim().isEmpty()?new String[0]:r.trim().split("\n");
+            base("🧩 تطبيقات الرسيفر");screen="boxsub";
+            button(page,"→ رجوع لقسم الرسيفر",this::showBox);
+            info("التطبيقات المضافة",pk.length+" تطبيق. اختر تطبيقًا لفتحه على التلفزيون أو مسح الكاش أو حذفه. لتحديث تطبيق ثبّت نسخته الجديدة (APK) من زر التثبيت.");
+            for(String p:pk){String pkg=p.trim();if(pkg.isEmpty())continue;button(page,pkg,()->new AlertDialog.Builder(this).setTitle(pkg).setItems(new String[]{"▶️ فتح على التلفزيون","⏹ إيقاف إجباري","🗑 حذف التطبيق من الرسيفر"},(d,w)->{
+                if(w==0)boxRun(null,()->box.shell("monkey -p "+pkg+" -c android.intent.category.LEANBACK_LAUNCHER 1 2>/dev/null || monkey -p "+pkg+" -c android.intent.category.LAUNCHER 1"),x->toast("تم الفتح على التلفزيون"));
+                else if(w==1)boxRun(null,()->box.shell("am force-stop "+pkg),x->toast("تم الإيقاف"));
+                else new AlertDialog.Builder(this).setTitle("حذف "+pkg+"؟").setMessage("سيُحذف التطبيق وبياناته من الرسيفر.").setNegativeButton("إلغاء",null).setPositiveButton("حذف",(d2,w2)->boxRun("جارٍ الحذف…",()->box.shell("pm uninstall "+pkg),x->{toast(x.contains("Success")?"تم الحذف":x);log("حذف تطبيق من الرسيفر: "+pkg);boxApps();})).show();
+            }).show());}
+        });
+    }
+    private void boxKey(int code){if(box==null){toast("غير متصل بالرسيفر.");return;}boxRun(null,()->box.shell("input keyevent "+code),r->{if(boxPreview)boxScreenshot(boxScreen);});}
+    private void showBoxRemote(){
+        if(!boxReady())return;
+        base("🎮 الريموت");screen="boxsub";
+        button(page,"→ رجوع لقسم الرسيفر",this::showBox);
+        boxScreen=new ImageView(this);boxScreen.setAdjustViewBounds(true);boxScreen.setBackgroundColor(Color.BLACK);boxScreen.setVisibility(View.GONE);page.addView(boxScreen,new LinearLayout.LayoutParams(-1,-2));
+        TextView prev=button(page,boxPreview?"📺 معاينة الشاشة: تعمل":"📺 معاينة الشاشة: متوقفة",()->{});
+        prev.setOnClickListener(v->{boxPreview=!boxPreview;((TextView)v).setText(boxPreview?"📺 معاينة الشاشة: تعمل":"📺 معاينة الشاشة: متوقفة");if(boxPreview)boxScreenshot(boxScreen);else boxScreen.setVisibility(View.GONE);});
+        if(boxPreview)boxScreenshot(boxScreen);
+        LinearLayout rows=new LinearLayout(this);rows.setOrientation(1);rows.setLayoutDirection(View.LAYOUT_DIRECTION_LTR);page.addView(rows);
+        remoteRow(rows,new String[]{"⏻","🔇","⚙️","ℹ️"},new int[]{26,164,176,165});
+        remoteRow(rows,new String[]{"","▲",""},new int[]{0,19,0});
+        remoteRow(rows,new String[]{"◀","OK","▶"},new int[]{21,23,22});
+        remoteRow(rows,new String[]{"","▼",""},new int[]{0,20,0});
+        remoteRow(rows,new String[]{"↩ رجوع","⌂ الرئيسية","☰ القائمة"},new int[]{4,3,82});
+        remoteRow(rows,new String[]{"🔉","🔊","CH−","CH+"},new int[]{25,24,167,166});
+        remoteRow(rows,new String[]{"⏪","⏯","⏩","EPG"},new int[]{89,85,90,172});
+        remoteRow(rows,new String[]{"🔴","🟢","🟡","🔵"},new int[]{183,184,185,186});
+        remoteRow(rows,new String[]{"1","2","3"},new int[]{8,9,10});
+        remoteRow(rows,new String[]{"4","5","6"},new int[]{11,12,13});
+        remoteRow(rows,new String[]{"7","8","9"},new int[]{14,15,16});
+        remoteRow(rows,new String[]{"⌫","0","⏎"},new int[]{67,7,66});
+        page.addView(txt("الكتابة على الرسيفر (حروف إنجليزية وأرقام)",14,gold,true));
+        EditText t=new EditText(this);t.setSingleLine(true);t.setTextColor(white);t.setHintTextColor(muted);t.setHint("اكتب ثم اضغط إرسال");page.addView(t);
+        button(page,"⌨️ إرسال النص للرسيفر",()->{String s=t.getText().toString();if(s.isEmpty())return;String esc=s.replaceAll("([\\\\'\"`$&|;()<>*?#~!])","\\\\$1").replace(" ","%s");boxRun(null,()->box.shell("input text '"+esc.replace("'","")+"'"),r->{t.setText("");toast("تم الإرسال");});});
+    }
+    private void remoteRow(LinearLayout parent,String[] labels,int[] codes){
+        LinearLayout row=new LinearLayout(this);row.setOrientation(0);
+        for(int i=0;i<labels.length;i++){
+            LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(56),1);lp.setMargins(dp(4),dp(4),dp(4),dp(4));
+            if(labels[i].isEmpty()){row.addView(new View(this),lp);continue;}
+            TextView b=txt(labels[i],labels[i].length()<=3?20:14,white,true);b.setGravity(Gravity.CENTER);b.setBackground(roundBg("OK".equals(labels[i])?Color.rgb(60,50,20):panel,dp(16),gold));
+            final int code=codes[i];b.setOnClickListener(v->boxKey(code));
+            if(code==26)b.setOnLongClickListener(v->{boxRun(null,()->box.shell("input keyevent --longpress 26"),r->{});return true;});
+            row.addView(b,lp);
+        }
+        parent.addView(row,new LinearLayout.LayoutParams(-1,-2));
+    }
+    private void boxScreenshot(ImageView into){
+        if(!boxReady())return;
+        boxRun(into==null?"جارٍ التقاط الشاشة…":null,()->{byte[] png=box.exec("screencap -p");
+                android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inSampleSize=2;
+                android.graphics.Bitmap bm=android.graphics.BitmapFactory.decodeByteArray(png,0,png.length,o);
+                if(bm==null)throw new Exception("لم يرسل الرسيفر صورة صالحة للشاشة.");lastBoxShot=bm;return "ok";},
+            r->{if(lastBoxShot==null)return;if(into!=null){into.setImageBitmap(lastBoxShot);into.setVisibility(View.VISIBLE);return;}
+                ImageView iv=new ImageView(this);iv.setAdjustViewBounds(true);iv.setImageBitmap(lastBoxShot);
+                new AlertDialog.Builder(this).setTitle("شاشة الرسيفر").setView(iv).setPositiveButton("إغلاق",null).setNeutralButton("تحديث",(d,w)->boxScreenshot(null)).show();});
+    }
+    private android.graphics.Bitmap lastBoxShot;
+    private void boxSettingsMenu(){
+        if(!boxReady())return;
+        final String[][] items={{"⚙️ الإعدادات العامة","android.settings.SETTINGS"},{"📶 الواي فاي","android.settings.WIFI_SETTINGS"},{"🌐 الشبكة","android.settings.WIRELESS_SETTINGS"},{"🔵 البلوتوث","android.settings.BLUETOOTH_SETTINGS"},
+            {"🖥️ الشاشة والدقة","android.settings.DISPLAY_SETTINGS"},{"🔊 الصوت","android.settings.SOUND_SETTINGS"},{"🌍 اللغة","android.settings.LOCALE_SETTINGS"},{"🕒 التاريخ والوقت","android.settings.DATE_SETTINGS"},
+            {"🧩 التطبيقات","android.settings.MANAGE_APPLICATIONS_SETTINGS"},{"💾 التخزين","android.settings.INTERNAL_STORAGE_SETTINGS"},{"🛠️ خيارات المطور","android.settings.APPLICATION_DEVELOPMENT_SETTINGS"},{"ℹ️ حول الجهاز","android.settings.DEVICE_INFO_SETTINGS"},{"↺ إعادة ضبط المصنع (صفحة)","android.settings.PRIVACY_SETTINGS"}};
+        String[] names=new String[items.length];for(int i=0;i<items.length;i++)names[i]=items[i][0];
+        new AlertDialog.Builder(this).setTitle("فتح على شاشة الرسيفر").setItems(names,(d,w)->boxRun(null,()->box.shell("am start -a "+items[w][1]+" 2>&1"),r->{toast(r.toLowerCase(Locale.ROOT).contains("error")?"هذه الصفحة غير متاحة في نظام الرسيفر":"تم فتح "+items[w][0]+" على التلفزيون — تحكم بها من الريموت");log("فتح إعداد في الرسيفر: "+items[w][1]);})).setPositiveButton("فتح الريموت",(d,w)->showBoxRemote()).show();
+    }
+    private void boxBluetooth(){
+        if(!boxReady())return;
+        boxRun("جارٍ قراءة حالة البلوتوث…",()->box.shell("settings get global bluetooth_on; dumpsys bluetooth_manager 2>/dev/null | grep -iE 'enabled:|name:|address:' | head -6"),r->{
+            String[] l=r.split("\n");boolean on=l.length>0&&l[0].trim().equals("1");
+            new AlertDialog.Builder(this).setTitle("🔵 بلوتوث الرسيفر").setMessage("الحالة: "+(on?"يعمل":"متوقف")+"\n\n"+r.replaceFirst("^[01]\\s*","").trim()+"\n\nالاقتران بسماعة أو ريموت أو يد تحكم يتم من صفحة البلوتوث على التلفزيون، وتتحكم بها من ريموت الجوال.")
+                .setPositiveButton(on?"فتح صفحة الاقتران":"تشغيل البلوتوث",(d,w)->boxRun(null,()->on?box.shell("am start -a android.settings.BLUETOOTH_SETTINGS"):box.shell("am start -a android.bluetooth.adapter.action.REQUEST_ENABLE"),x->{toast(on?"فُتحت صفحة البلوتوث على التلفزيون":"ظهر طلب التشغيل على التلفزيون — اختر «سماح» من الريموت");showBoxRemote();}))
+                .setNeutralButton("إيقاف البلوتوث",(d,w)->boxRun(null,()->box.shell("service call bluetooth_manager 8 2>&1"),x->toast("تم إرسال أمر الإيقاف")))
+                .setNegativeButton("إغلاق",null).show();});
+    }
+    private void boxListDownloads(){
+        if(!boxReady())return;
+        boxRun("جارٍ القراءة…",()->box.shell("ls -la /sdcard/Download 2>&1 | tail -n +2"),r->infoDialog("مجلد Download في الرسيفر",r.isEmpty()?"المجلد فارغ.":r));
+    }
+    private String boxStorage()throws Exception{return box.shell("df /data | tail -1");}
+    private void boxClean(){
+        if(!boxReady())return;
+        new AlertDialog.Builder(this).setTitle("🧹 تنظيف وتسريع الرسيفر").setMessage("سيتم:\n• مسح ملفات الكاش المؤقتة لكل التطبيقات (لا تُحذف بياناتك أو حساباتك).\n• إغلاق التطبيقات العاملة في الخلفية.\n• حذف ملفات التثبيت المؤقتة وسجلات الأعطال القديمة.\n• تحسين ترتيب التطبيقات (قد يستغرق دقيقة).")
+            .setNegativeButton("إلغاء",null).setPositiveButton("ابدأ",(d,w)->boxRun("جارٍ التنظيف والتسريع… قد يستغرق دقيقة",()->{
+                String before=box.shell("cat /proc/meminfo | grep MemAvailable; df /data | tail -1");
+                box.shell("pm trim-caches 999G; am kill-all; rm -rf /data/local/tmp/* /sdcard/Android/data/*/cache/* /sdcard/LOST.DIR/* 2>/dev/null; logcat -c");
+                String after=box.shell("cat /proc/meminfo | grep MemAvailable; df /data | tail -1");
+                return "قبل:\n"+before+"\n\nبعد:\n"+after;},r->{log("تنظيف الرسيفر");infoDialog("✅ تم التنظيف",r);})).show();
+    }
+    private void boxDoctor(){
+        if(!boxReady())return;
+        boxRun("جارٍ فحص الرسيفر…",()->{
+            StringBuilder s=new StringBuilder();ArrayList<String> tips=new ArrayList<>();
+            String df=box.shell("df /data | tail -1");String[] p=df.trim().split("\\s+");
+            try{long size=parseDf(p[1]),used=parseDf(p[2]);int pct=(int)(used*100/Math.max(1,size));s.append("💾 التخزين الداخلي: ").append(pct).append("% مستخدم\n");if(pct>=85)tips.add("التخزين شبه ممتلئ — شغّل «تنظيف وتسريع» واحذف تطبيقات لا تحتاجها.");}catch(Exception e){s.append("💾 ").append(df).append("\n");}
+            String mem=box.shell("grep -E 'MemTotal|MemAvailable' /proc/meminfo | awk '{print $2}'");String[] m=mem.split("\n");
+            try{long tot=Long.parseLong(m[0].trim()),av=Long.parseLong(m[1].trim());s.append("🧠 الذاكرة المتاحة: ").append(av/1024).append(" MB من ").append(tot/1024).append(" MB\n");if(av<200*1024)tips.add("الذاكرة قليلة — أغلق التطبيقات الخلفية من «تنظيف وتسريع» أو أعد تشغيل الرسيفر.");}catch(Exception ignored){}
+            String t=box.shell("cat /sys/class/thermal/thermal_zone0/temp 2>/dev/null");
+            try{int c=Integer.parseInt(t.trim());if(c>1000)c/=1000;s.append("🌡️ حرارة المعالج: ").append(c).append("°C\n");if(c>=75)tips.add("الرسيفر حار جدًا — ضعه في مكان مفتوح بعيدًا عن الأجهزة الأخرى، فالحرارة تسبب التقطيع وإعادة التشغيل.");}catch(Exception ignored){}
+            String up=box.shell("cut -d. -f1 /proc/uptime");try{long sec=Long.parseLong(up.trim());s.append("⏱️ يعمل منذ: ").append(sec/3600).append(" ساعة\n");if(sec>3*24*3600)tips.add("الرسيفر يعمل منذ أكثر من 3 أيام — إعادة التشغيل تحل كثيرًا من البطء والتعليق.");}catch(Exception ignored){}
+            String ping=box.shell("ping -c 2 -W 2 8.8.8.8 2>&1 | tail -2");boolean net=ping.contains(" 0% packet loss")||ping.matches("(?s).*\\b[12] received.*");s.append("🌐 الإنترنت: ").append(net?"يعمل":"لا يعمل").append("\n");
+            if(!net)tips.add("الرسيفر لا يصل للإنترنت — افتح إعدادات الشبكة في الرسيفر وأعد الاتصال بالواي فاي أو تحقق من الكابل.");
+            else{String dns=box.shell("ping -c 1 -W 3 google.com 2>&1 | head -1");boolean ok=dns.toLowerCase(Locale.ROOT).contains("ping google");s.append("🔤 DNS: ").append(ok?"يعمل":"مشكلة").append("\n");if(!ok)tips.add("مشكلة DNS — أعد تشغيل الراوتر أو اضبط DNS يدويًا (8.8.8.8) من إعدادات الشبكة في الرسيفر.");}
+            String time=box.shell("date +%Y");try{if(Integer.parseInt(time.trim())<2024)tips.add("تاريخ الرسيفر غير صحيح — هذا يمنع فتح المواقع والتطبيقات. اضبط التاريخ والوقت من الإعدادات.");}catch(Exception ignored){}
+            String crash=box.shell("dumpsys dropbox 2>/dev/null | grep -cE 'data_app_crash|data_app_anr|system_app_crash'");try{int n=Integer.parseInt(crash.trim());s.append("💥 أعطال تطبيقات مسجلة: ").append(n).append("\n");if(n>20)tips.add("توجد أعطال متكررة لتطبيقات — احذف التطبيق المسبب أو ثبّت نسخة أحدث منه.");}catch(Exception ignored){}
+            s.append("\n").append(tips.isEmpty()?"✅ لا توجد مشاكل واضحة.":"🛠️ الحلول المقترحة:\n• "+String.join("\n• ",tips));
+            return s.toString();},r->new AlertDialog.Builder(this).setTitle("🩺 نتيجة فحص الرسيفر").setMessage(r).setPositiveButton("حسنًا",null).setNeutralButton("🧹 تنظيف",(d,w)->boxClean()).setNegativeButton("⚙️ الإعدادات",(d,w)->boxSettingsMenu()).show());
+    }
+    private long parseDf(String v){v=v.trim().toUpperCase(Locale.ROOT);double mult=1;if(v.endsWith("G")){mult=1024*1024;v=v.substring(0,v.length()-1);}else if(v.endsWith("M")){mult=1024;v=v.substring(0,v.length()-1);}else if(v.endsWith("K")){v=v.substring(0,v.length()-1);}return (long)(Double.parseDouble(v)*mult);}
 
     // ======================= الترفيه =======================
     private static final String[][] DEFAULT_SOURCES={
@@ -133,6 +387,7 @@ public class MainActivity extends Activity {
     private final HashMap<String,String> sourceStatus=new HashMap<>();
     private final HashMap<String,String> sourceMovedTo=new HashMap<>();
 
+    @SuppressWarnings("deprecation") private String htmlText(String x){return Build.VERSION.SDK_INT>=24?android.text.Html.fromHtml(x,android.text.Html.FROM_HTML_MODE_LEGACY).toString():android.text.Html.fromHtml(x).toString();}
     private SharedPreferences prefs(){return getPreferences(MODE_PRIVATE);}
     private JSONArray loadSources(){
         String s=prefs().getString("ent_sources",null);
@@ -276,7 +531,7 @@ public class MainActivity extends Activity {
                     if(adblock&&isAdHost(u.getHost())){noteBlocked();return true;}
                     if(adblock&&request.isForMainFrame()&&!isAllowedSite(u.getHost())){
                         // تحويل بدون نقر من المستخدم = انتقال الموقع لعنوان جديد، نسمح به ونحفظه
-                        if(request.isRedirect()&&!request.hasGesture()&&!isAdultHost(u.getHost())&&view.getUrl()!=null&&isAllowedSite(hostOf(view.getUrl()))&&view.copyBackForwardList().getSize()<=1){allowedSites.add(baseDomain(u.getHost()));return false;}
+                        if(Build.VERSION.SDK_INT>=24&&request.isRedirect()&&!request.hasGesture()&&!isAdultHost(u.getHost())&&view.getUrl()!=null&&isAllowedSite(hostOf(view.getUrl()))&&view.copyBackForwardList().getSize()<=1){allowedSites.add(baseDomain(u.getHost()));return false;}
                         noteBlocked();return true;
                     }
                     return false;
@@ -363,6 +618,7 @@ public class MainActivity extends Activity {
             if(entertainmentWeb!=null&&entertainmentWeb.canGoBack()){entertainmentWeb.goBack();return;}
             showEntertainment();return;
         }
+        if("boxsub".equals(screen)){showBox();return;}
         if("home".equals(screen)){super.onBackPressed();return;}
         showHome();
     }
@@ -379,7 +635,7 @@ public class MainActivity extends Activity {
     private void showNetwork(){base("الإنترنت واستهلاك البيانات");ConnectivityManager cm=(ConnectivityManager)getSystemService(CONNECTIVITY_SERVICE);Network nw=cm==null?null:cm.getActiveNetwork();NetworkCapabilities nc=nw==null?null:cm.getNetworkCapabilities(nw);String type="غير متصل";if(nc!=null){if(nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI))type="Wi‑Fi";else if(nc.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR))type="بيانات الهاتف";else if(nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))type="Ethernet";else if(nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN))type="VPN";}info("الشبكة الحالية",type+"\nالاتصال بالإنترنت: "+(nc!=null&&nc.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)?"متاح بحسب النظام":"غير مؤكد/غير متاح"));long rx=TrafficStats.getTotalRxBytes(),tx=TrafficStats.getTotalTxBytes(),mrx=TrafficStats.getMobileRxBytes(),mtx=TrafficStats.getMobileTxBytes();info("حركة البيانات منذ إعادة تشغيل الهاتف","إجمالي التنزيل: "+formatBytes(rx)+"\nإجمالي الرفع: "+formatBytes(tx)+"\nبيانات الهاتف تنزيل: "+formatBytes(mrx)+"\nبيانات الهاتف رفع: "+formatBytes(mtx)+"\nهذه عدادات تقريبية منذ الإقلاع وليست بديلاً عن دورة الفوترة لدى شركة الاتصالات.");button(page,"إعدادات الشبكة والإنترنت",()->openSettings(Settings.ACTION_NETWORK_OPERATOR_SETTINGS,"الشبكة"));button(page,"استخدام البيانات",()->openSettings(Settings.ACTION_DATA_USAGE_SETTINGS,"استخدام البيانات"));button(page,"إعدادات Wi‑Fi",()->openSettings(Settings.ACTION_WIFI_SETTINGS,"Wi‑Fi"));button(page,"إعدادات VPN",()->openSettings("android.settings.VPN_SETTINGS","VPN"));}
 
     private void showFiles(){base("إدارة الملفات");info("اختيار مجلد","اختر مجلدًا من منتقي Android. سيقرأ التطبيق أسماء الملفات وأحجامها وتواريخها داخل المجلد الذي تختاره فقط. لن يحذف أو ينقل أي ملف.");button(page,"اختيار مجلد للفحص",()->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);startActivityForResult(i,PICK_TREE);});if(selectedTree!=null){info("المجلد المحدد",selectedTree.toString());button(page,"إعادة فحص الملفات",()->scanTree());}}
-    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==PICK_CHAT_FILE){if(resultCode==RESULT_OK&&data!=null)handlePickedFiles(data);return;}if(requestCode==REQ_SPEECH_INTENT){if(resultCode==RESULT_OK&&data!=null){ArrayList<String> r=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);if(r!=null&&!r.isEmpty()&&chatInput!=null){String cur=chatInput.getText().toString().trim();chatInput.setText(cur.isEmpty()?r.get(0):cur+" "+r.get(0));chatInput.setSelection(chatInput.getText().length());}}return;}if(requestCode==PICK_TREE&&resultCode==RESULT_OK&&data!=null){selectedTree=data.getData();int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);try{getContentResolver().takePersistableUriPermission(selectedTree,flags);}catch(Exception ignored){}log("اختيار مجلد للفحص");scanTree();}}
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){super.onActivityResult(requestCode,resultCode,data);if(requestCode==PICK_BOX_APK||requestCode==PICK_BOX_FILE){if(resultCode==RESULT_OK&&data!=null){ArrayList<Uri> us=new ArrayList<>();if(data.getClipData()!=null)for(int i=0;i<data.getClipData().getItemCount();i++)us.add(data.getClipData().getItemAt(i).getUri());else if(data.getData()!=null)us.add(data.getData());if(!us.isEmpty())boxPushUris(us,requestCode==PICK_BOX_APK);}return;}if(requestCode==PICK_CHAT_FILE){if(resultCode==RESULT_OK&&data!=null)handlePickedFiles(data);return;}if(requestCode==REQ_SPEECH_INTENT){if(resultCode==RESULT_OK&&data!=null){ArrayList<String> r=data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);if(r!=null&&!r.isEmpty()&&chatInput!=null){String cur=chatInput.getText().toString().trim();chatInput.setText(cur.isEmpty()?r.get(0):cur+" "+r.get(0));chatInput.setSelection(chatInput.getText().length());}}return;}if(requestCode==PICK_TREE&&resultCode==RESULT_OK&&data!=null){selectedTree=data.getData();int flags=data.getFlags()&(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_WRITE_URI_PERMISSION);try{getContentResolver().takePersistableUriPermission(selectedTree,flags);}catch(Exception ignored){}log("اختيار مجلد للفحص");scanTree();}}
     private static class FileRow{String name,path,mime;long size,modified;}
     private void scanTree(){if(selectedTree==null)return;base("نتائج فحص الملفات");ArrayList<FileRow> rows=new ArrayList<>();try{Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(selectedTree,DocumentsContract.getTreeDocumentId(selectedTree));scanChildren(children,rows,0);}catch(Exception e){info("تعذر الفحص",e.getMessage()==null?"تعذر الوصول إلى المجلد.":e.getMessage());return;}Collections.sort(rows,(a,b)->Long.compare(b.size,a.size));long total=0;for(FileRow r:rows)total+=r.size;info("ملخص الملفات","عدد الملفات: "+rows.size()+"\nالحجم الإجمالي المعروف: "+formatBytes(total)+"\nالملفات الكبيرة (أكبر من 100 MB): "+rows.stream().filter(x->x.size>=100L*1024*1024).count());heading("أكبر الملفات");int limit=Math.min(80,rows.size());for(int i=0;i<limit;i++){FileRow r=rows.get(i);button(page,r.name+"\n"+formatBytes(r.size)+" • "+r.mime,()->fileInfo(r));}if(rows.size()>80)info("تنبيه","تم عرض أكبر 80 ملفًا فقط لتجنب بطء الواجهة.");button(page,"فحص الملفات المكررة (بصمة SHA-256)",()->findDuplicates(rows));}
     private void scanChildren(Uri children,ArrayList<FileRow> out,int depth){if(depth>12||out.size()>5000)return;String[] proj={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_SIZE,DocumentsContract.Document.COLUMN_LAST_MODIFIED};try(Cursor c=getContentResolver().query(children,proj,null,null,null)){if(c==null)return;while(c.moveToNext()&&out.size()<5000){String id=c.getString(0),name=c.getString(1),mime=c.getString(2);if(DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)){Uri sub=DocumentsContract.buildChildDocumentsUriUsingTree(selectedTree,id);scanChildren(sub,out,depth+1);}else{FileRow r=new FileRow();r.name=name==null?"بدون اسم":name;r.path=id;r.mime=mime==null?"نوع غير معروف":mime;r.size=c.isNull(3)?0:c.getLong(3);r.modified=c.isNull(4)?0:c.getLong(4);out.add(r);}}}catch(Exception e){Log.w("AgentFiles","scan",e);}}
@@ -732,7 +988,7 @@ public class MainActivity extends Activity {
         if(lower.endsWith(".docx")){String t=readDocx(u);if(t!=null&&!t.trim().isEmpty()){if(t.length()>60000){t=t.substring(0,60000);a.note="(تم إرسال أول جزء فقط)";}a.text=t;return a;}}
         a.note="(لا يمكن قراءة محتوى هذا النوع من الملفات، أُرسلت معلوماته فقط)";return a;
     }
-    private String readDocx(Uri u){try(java.util.zip.ZipInputStream z=new java.util.zip.ZipInputStream(getContentResolver().openInputStream(u))){java.util.zip.ZipEntry e;while((e=z.getNextEntry())!=null){if("word/document.xml".equals(e.getName())){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=z.read(b))!=-1&&out.size()<4*1024*1024)out.write(b,0,n);String x=new String(out.toByteArray(),"UTF-8");x=x.replaceAll("</w:p>","\n").replaceAll("<w:tab/>","\t").replaceAll("<[^>]+>","");return android.text.Html.fromHtml(x,android.text.Html.FROM_HTML_MODE_LEGACY).toString();}}}catch(Exception ignored){}return null;}
+    private String readDocx(Uri u){try(java.util.zip.ZipInputStream z=new java.util.zip.ZipInputStream(getContentResolver().openInputStream(u))){java.util.zip.ZipEntry e;while((e=z.getNextEntry())!=null){if("word/document.xml".equals(e.getName())){ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] b=new byte[8192];int n;while((n=z.read(b))!=-1&&out.size()<4*1024*1024)out.write(b,0,n);String x=new String(out.toByteArray(),"UTF-8");x=x.replaceAll("</w:p>","\n").replaceAll("<w:tab/>","\t").replaceAll("<[^>]+>","");return htmlText(x);}}}catch(Exception ignored){}return null;}
     private String saveScaledImage(Uri u){
         try{
             android.graphics.BitmapFactory.Options o=new android.graphics.BitmapFactory.Options();o.inJustDecodeBounds=true;
@@ -741,7 +997,7 @@ public class MainActivity extends Activity {
             android.graphics.BitmapFactory.Options o2=new android.graphics.BitmapFactory.Options();o2.inSampleSize=sample;
             android.graphics.Bitmap bm;try(InputStream in=getContentResolver().openInputStream(u)){bm=android.graphics.BitmapFactory.decodeStream(in,null,o2);}
             if(bm==null)return null;
-            int deg=0;try(InputStream in=getContentResolver().openInputStream(u)){android.media.ExifInterface ex=new android.media.ExifInterface(in);int or=ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1);deg=or==6?90:or==3?180:or==8?270:0;}catch(Exception ignored){}
+            int deg=0;if(Build.VERSION.SDK_INT>=24)try(InputStream in=getContentResolver().openInputStream(u)){android.media.ExifInterface ex=new android.media.ExifInterface(in);int or=ex.getAttributeInt(android.media.ExifInterface.TAG_ORIENTATION,1);deg=or==6?90:or==3?180:or==8?270:0;}catch(Exception ignored){}
             return saveBitmap(bm,deg);
         }catch(Throwable e){return null;}
     }
@@ -939,7 +1195,7 @@ public class MainActivity extends Activity {
         }).start();
     }
     private void downloadAndInstall(String url,long size){
-        if(!getPackageManager().canRequestPackageInstalls()){
+        if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
             new AlertDialog.Builder(this).setTitle("إذن تثبيت التحديثات").setMessage("فعّل «السماح من هذا المصدر» لهذا التطبيق، ثم ارجع واضغط «تحديث الآن» مرة أخرى.").setPositiveButton("فتح الإعداد",(d,w)->{try{startActivity(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())));}catch(Exception e){toast("افتح الإعدادات يدويًا");}}).setNegativeButton("إلغاء",null).show();return;}
         ProgressBar pb=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);pb.setMax(100);pb.setPadding(dp(24),dp(20),dp(24),dp(20));
         AlertDialog dlg=new AlertDialog.Builder(this).setTitle("جارٍ تنزيل التحديث…").setView(pb).setCancelable(false).show();
@@ -948,7 +1204,7 @@ public class MainActivity extends Activity {
             try{
                 HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();c.setInstanceFollowRedirects(true);c.setConnectTimeout(15000);c.setReadTimeout(30000);
                 int code=c.getResponseCode();if(code!=200)throw new Exception("HTTP "+code);
-                long total=c.getContentLengthLong();if(total<=0)total=size;
+                long total=c.getContentLength();if(total<=0)total=size;
                 PackageInstaller pi=getPackageManager().getPackageInstaller();
                 PackageInstaller.SessionParams sp=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
                 sp.setAppPackageName(getPackageName());if(total>0)sp.setSize(total);

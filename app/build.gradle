@@ -4,12 +4,13 @@ android {
     compileSdk 35
     defaultConfig {
         applicationId 'com.alameeere.agentultimate'
-        minSdk 26
+        minSdk 23
+        multiDexEnabled true
         targetSdk 35
         // رقم البناء يزيد تلقائيًا مع كل بناء على GitHub ليعمل التحديث من داخل التطبيق
         def run = System.getenv('GITHUB_RUN_NUMBER') ?: '0'
         versionCode 1000 + run.toInteger()
-        versionName "4.6.${run}"
+        versionName "4.7.${run}"
     }
     // مفتاح توقيع ثابت: كل نسخة جديدة تُثبَّت فوق السابقة دون حذفها
     signingConfigs {
@@ -27,5 +28,16 @@ android {
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
+        coreLibraryDesugaringEnabled true
     }
+    lint {
+        checkOnly 'NewApi'
+        abortOnError true
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.2'
+    implementation 'com.tananaev:adblib:1.3'
 }
