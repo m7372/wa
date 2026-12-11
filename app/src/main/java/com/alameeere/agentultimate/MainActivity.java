@@ -1446,7 +1446,7 @@ public class MainActivity extends Activity {
         long up=SystemClock.elapsedRealtime();long days=up/86400000L;
         out.add(new String[]{days>=7?"warn":"ok","مدة التشغيل منذ آخر إعادة تشغيل",days>0?days+" يوم":(up/3600000L)+" ساعة",days>=7?"restart":""});
         PowerManager pm=(PowerManager)getSystemService(POWER_SERVICE);if(pm!=null&&pm.isPowerSaveMode())out.add(new String[]{"warn","وضع توفير الطاقة مفعّل","قد يبطئ الجهاز ويؤخر الإشعارات ويقيد البيانات في الخلفية.","battery_saver"});
-        try{if(cm!=null&&cm.getRestrictBackgroundStatus()==ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)out.add(new String[]{"warn","موفّر البيانات مفعّل","التطبيقات لا تستخدم الإنترنت في الخلفية.","data_saver"});}catch(Exception ignored){}
+        try{if(Build.VERSION.SDK_INT>=24&&cm!=null&&cm.getRestrictBackgroundStatus()==ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED)out.add(new String[]{"warn","موفّر البيانات مفعّل","التطبيقات لا تستخدم الإنترنت في الخلفية.","data_saver"});}catch(Exception ignored){}
         try{if(Settings.Global.getInt(getContentResolver(),Settings.Global.AUTO_TIME,1)==0)out.add(new String[]{"warn","التاريخ والوقت يدوي","الوقت الخاطئ يمنع فتح المواقع الآمنة. فعّل الضبط التلقائي.","datetime"});}catch(Exception ignored){}
         return out;
     }
