@@ -487,6 +487,8 @@ public class MainActivity extends Activity {
     private void showEntertainment(){
         destroyWeb();
         base("الترفيه");screen="ent_list";
+        TextView krmzi=button(page,"📺  قرمزي — المسلسلات التركية كاملة\nآخر الحلقات • بحث • تشغيل مباشر مع الجودة الفعلية",()->{try{startActivity(new Intent(this,KrmziActivity.class));log("فتح مكتبة قرمزي");}catch(Exception e){toast("تعذر فتح المكتبة.");}});
+        krmzi.setTextColor(gold);
         info("مكتبة المصادر","اضغط على المصدر لفتحه في مشغل بملء الشاشة. اضغط مطولًا على أي مصدر لتعديل رابطه أو حذفه، لأن عناوين هذه المواقع تتغير كثيرًا.");
         EditText search=new EditText(this);search.setSingleLine(true);search.setTextColor(white);search.setHintTextColor(muted);search.setHint("ابحث عن مصدر...");page.addView(search);
         LinearLayout list=new LinearLayout(this);list.setOrientation(LinearLayout.VERTICAL);page.addView(list);
